@@ -173,7 +173,10 @@ func TestGetAlbumAsyncLastFMGenres(t *testing.T) {
 	cache := albuminfocache.New(f.contr.dbc, client, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- cache.Run(ctx) }()
+	go func() {
+		done <- cache.Run(ctx)
+		close(done)
+	}()
 	t.Cleanup(func() {
 		cancel()
 		<-done
@@ -212,7 +215,7 @@ func TestGetAlbumAsyncLastFMGenres(t *testing.T) {
 	// Stale album returns cached genres immediately while upstream is blocked.
 	genre, genres := parseGenres(f.query(t, f.contr.ServeGetAlbum, f.admin, url.Values{"id": {f.albumAA.SID().String()}}))
 	require.Equal(t, "Synth-pop", genre)
-	require.Equal(t, []string{"Synth-pop", "Rock"}, genres)
+	require.Equal(t, []string{"Synth-pop", "Rock", "Pop"}, genres)
 	<-started
 
 	// Cold album (no AlbumInfo row) also returns immediately with local file genres while blocked.
@@ -225,7 +228,7 @@ func TestGetAlbumAsyncLastFMGenres(t *testing.T) {
 
 	require.Eventually(t, func() bool {
 		g, gs := parseGenres(f.query(t, f.contr.ServeGetAlbum, f.admin, url.Values{"id": {f.albumAA.SID().String()}}))
-		return g == "Euro House" && len(gs) >= 2 && gs[0] == "Euro House" && gs[1] == "rock"
+		return g == "Euro House" && len(gs) == 3 && gs[0] == "Euro House" && gs[1] == "rock" && gs[2] == "Pop"
 	}, 2*time.Second, 15*time.Millisecond)
 
 	require.Eventually(t, func() bool {

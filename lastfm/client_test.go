@@ -612,7 +612,7 @@ func TestGetParamSignature(t *testing.T) {
 }
 
 func TestAlbumGetInfoContextAndEndpointOverride(t *testing.T) {
-	const customEndpoint = "http://shim.local:9549/2.0/"
+	const customEndpoint = "https://shim.local:9549/2.0/"
 	t.Setenv("GONIC_LASTFM_API_URL", customEndpoint)
 
 	client := lastfm.NewClientCustom(

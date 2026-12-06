@@ -30,6 +30,7 @@ func startWorker(t *testing.T, cache *AlbumInfoCache) (context.CancelFunc, <-cha
 	done := make(chan error, 1)
 	go func() {
 		done <- cache.Run(ctx)
+		close(done)
 	}()
 	require.Eventually(t, func() bool {
 		cache.mu.Lock()
