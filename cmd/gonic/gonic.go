@@ -104,6 +104,7 @@ func main() {
 
 	confCoverCacheSize := flag.Int("cover-cache-size", 0, "size of the cover art cache in MB (0 = no limit) (optional)")
 	confCoverEjectInterval := flag.Int("cover-eject-interval", 0, "interval (in minutes) to eject cover art cache (0 = never) (optional)")
+	confLastFMAPIURL := flag.String("lastfm-api-url", lastfm.BaseURL, "override last.fm api endpoint url (optional)")
 
 	flag.Parse()
 	flagconf.ParseEnv()
@@ -229,13 +230,16 @@ func main() {
 		secret, _ := dbc.GetSetting(db.LastFMSecret)
 		language, _ := dbc.GetSetting(db.LastFMLanguage)
 		if apiKey == "" || secret == "" {
-			return "", "", "", fmt.Errorf("not configured")
+			return "", "", "", lastfm.ErrNotConfigured
 		}
 		return apiKey, secret, language, nil
 	}
 
 	listenbrainzClient := listenbrainz.NewClient(userAgent)
 	lastfmClient := lastfm.NewClient(userAgent, lastfmClientSettingsFunc)
+	if *confLastFMAPIURL != "" {
+		lastfmClient.BaseURL = *confLastFMAPIURL
+	}
 	mbClient := musicbrainz.NewClient(userAgent)
 
 	playlistStore, err := playlist.NewStore(*confPlaylistsPath)

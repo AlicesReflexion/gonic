@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"sort"
 	"strconv"
@@ -26,7 +25,34 @@ import (
 var (
 	ErrLastFM        = errors.New("last.fm error")
 	ErrNoUserSession = errors.New("no lastfm user session present")
+	ErrNotConfigured = errors.New("lastfm not configured")
 )
+
+// APIError is an error returned inside a Last.fm XML response body.
+type APIError struct {
+	Code    uint
+	Message string
+}
+
+func (e *APIError) Error() string {
+	return fmt.Sprintf("%s (code %d)", e.Message, e.Code)
+}
+
+func (e *APIError) Unwrap() error {
+	return ErrLastFM
+}
+
+// IsTransient reports whether the Last.fm error code indicates a temporary
+// condition that may succeed on retry (8 Operation failed, 11 Service offline,
+// 16 Temporary error, 29 Rate limit exceeded).
+func (e *APIError) IsTransient() bool {
+	switch e.Code {
+	case 8, 11, 16, 29:
+		return true
+	default:
+		return false
+	}
+}
 
 // SettingsFunc returns the api credentials and the optional language for localized info.
 type SettingsFunc func() (apiKey, secret, language string, err error)
@@ -35,6 +61,7 @@ type Client struct {
 	userAgent  string
 	httpClient *http.Client
 	settings   SettingsFunc
+	BaseURL    string
 	Limiter    *rate.Limiter
 }
 
@@ -47,8 +74,17 @@ func NewClientCustom(userAgent string, httpClient *http.Client, settings Setting
 		userAgent:  userAgent,
 		httpClient: httpClient,
 		settings:   settings,
+		BaseURL:    BaseURL,
 		Limiter:    rate.NewLimiter(rate.Every(time.Second/5), 1),
 	}
+}
+
+func (c *Client) IsConfigured() bool {
+	if c == nil || c.settings == nil {
+		return false
+	}
+	apiKey, _, _, err := c.settings()
+	return err == nil && apiKey != ""
 }
 
 const (
@@ -364,7 +400,7 @@ func (c *Client) makeRequest(method string, params url.Values) (LastFM, error) {
 }
 
 func (c *Client) makeRequestContext(ctx context.Context, method string, params url.Values) (LastFM, error) {
-	endpoint := os.Getenv("GONIC_LASTFM_API_URL")
+	endpoint := c.BaseURL
 	if endpoint == "" {
 		endpoint = BaseURL
 	}
@@ -392,7 +428,7 @@ func (c *Client) makeRequestContext(ctx context.Context, method string, params u
 	}
 
 	if lastfm.Error.Code != 0 {
-		return LastFM{}, fmt.Errorf("%v: %w", lastfm.Error.Value, ErrLastFM)
+		return LastFM{}, &APIError{Code: lastfm.Error.Code, Message: lastfm.Error.Value}
 	}
 	return lastfm, nil
 }

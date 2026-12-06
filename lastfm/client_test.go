@@ -612,22 +612,35 @@ func TestGetParamSignature(t *testing.T) {
 }
 
 func TestAlbumGetInfoContextAndEndpointOverride(t *testing.T) {
-	const customEndpoint = "https://shim.local:9549/2.0/"
-	t.Setenv("GONIC_LASTFM_API_URL", customEndpoint)
+	t.Parallel()
 
+	const customEndpoint = "https://shim.local:9549/2.0/"
+	var seenMethods []string
 	client := lastfm.NewClientCustom(
 		"agent",
 		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
 			require.Equal(t, "shim.local:9549", r.Host)
 			require.Equal(t, "/2.0/", r.URL.Path)
-			require.Equal(t, "album.getInfo", r.URL.Query().Get("method"))
+			method := r.URL.Query().Get("method")
+			seenMethods = append(seenMethods, method)
 			w.WriteHeader(http.StatusOK)
-			fmt.Fprint(w, `<lfm status="ok"><album><name>Believe</name><tags><tag><name>Euro House</name></tag></tags></album></lfm>`)
+			switch method {
+			case "album.getInfo":
+				fmt.Fprint(w, `<lfm status="ok"><album><name>Believe</name><tags><tag><name>Euro House</name></tag></tags></album></lfm>`)
+			case "artist.getInfo":
+				w.Write(mockclient.ArtistGetInfoResponse)
+			case "track.getSimilar":
+				w.Write(mockclient.TrackGetSimilarResponse)
+			default:
+				t.Fatalf("unexpected method %q", method)
+			}
 		}),
 		func() (string, string, string, error) {
 			return "apiKey1", "", "", nil
 		},
 	)
+	client.BaseURL = customEndpoint
+	require.True(t, client.IsConfigured())
 
 	album, err := client.AlbumGetInfoContext(context.Background(), "Cher", "Believe")
 	require.NoError(t, err)
@@ -635,8 +648,53 @@ func TestAlbumGetInfoContextAndEndpointOverride(t *testing.T) {
 	require.Len(t, album.Tags.Tag, 1)
 	require.Equal(t, "Euro House", album.Tags.Tag[0].Name)
 
+	artist, err := client.ArtistGetInfo("Artist 1")
+	require.NoError(t, err)
+	require.Equal(t, "Artist 1", artist.Name)
+
+	similar, err := client.TrackGetSimilarTracks("Artist 1", "Track 1")
+	require.NoError(t, err)
+	require.Equal(t, "Track 1", similar.Track)
+	require.Equal(t, []string{"album.getInfo", "artist.getInfo", "track.getSimilar"}, seenMethods)
+
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	_, err = client.AlbumGetInfoContext(ctx, "Cher", "Believe")
 	require.ErrorIs(t, err, context.Canceled)
+}
+
+func TestAPIErrorClassificationAndIsConfigured(t *testing.T) {
+	t.Parallel()
+
+	unconfigured := lastfm.NewClient("agent", func() (string, string, string, error) {
+		return "", "", "", lastfm.ErrNotConfigured
+	})
+	require.False(t, unconfigured.IsConfigured())
+
+	for _, tc := range []struct {
+		code      uint
+		transient bool
+	}{
+		{code: 6, transient: false},
+		{code: 10, transient: false},
+		{code: 8, transient: true},
+		{code: 11, transient: true},
+		{code: 16, transient: true},
+		{code: 29, transient: true},
+	} {
+		client := lastfm.NewClientCustom(
+			"agent",
+			mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusOK)
+				fmt.Fprintf(w, `<lfm status="failed"><error code="%d">err</error></lfm>`, tc.code)
+			}),
+			func() (string, string, string, error) { return "apiKey1", "", "", nil },
+		)
+		_, err := client.AlbumGetInfoContext(context.Background(), "Cher", "Believe")
+		require.ErrorIs(t, err, lastfm.ErrLastFM)
+		var apiErr *lastfm.APIError
+		require.ErrorAs(t, err, &apiErr)
+		require.Equal(t, tc.code, apiErr.Code)
+		require.Equal(t, tc.transient, apiErr.IsTransient())
+	}
 }
