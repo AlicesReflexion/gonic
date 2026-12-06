@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -68,6 +69,39 @@ func TestPreloadManyRows(t *testing.T) {
 		require.Nil(t, a.ArtistRating, "artist %d rating", a.ID)
 		require.Equal(t, a.ID%3 == 0, a.Info != nil, "artist %d info", a.ID)
 	}
+}
+
+func TestMigrateAddAlbumInfoLastFMGenres(t *testing.T) {
+	t.Parallel()
+
+	testDB, err := NewMock(deps.DBDriverOptions())
+	require.NoError(t, err)
+
+	freshAt := time.Now().UTC().Truncate(time.Second)
+	require.NoError(t, testDB.Save(&AlbumInfo{
+		ID:          1,
+		LastFMNotes: "existing notes",
+		UpdatedAt:   freshAt,
+	}).Error)
+	require.NoError(t, testDB.Model(&AlbumInfo{}).Where("id=?", 1).UpdateColumn("updated_at", freshAt).Error)
+
+	require.NoError(t, testDB.Save(&AlbumInfo{
+		ID:           2,
+		LastFMGenres: "Rock",
+		UpdatedAt:    freshAt,
+	}).Error)
+	require.NoError(t, testDB.Model(&AlbumInfo{}).Where("id=?", 2).UpdateColumn("updated_at", freshAt).Error)
+
+	require.NoError(t, migrateAddAlbumInfoLastFMGenres(testDB.DB, MigrationContext{}))
+
+	var row1, row2 AlbumInfo
+	require.NoError(t, testDB.First(&row1, "id=?", 1).Error)
+	require.Equal(t, "existing notes", row1.LastFMNotes)
+	require.True(t, row1.UpdatedAt.IsZero())
+
+	require.NoError(t, testDB.First(&row2, "id=?", 2).Error)
+	require.Equal(t, "Rock", row2.LastFMGenres)
+	require.Equal(t, freshAt, row2.UpdatedAt.UTC().Truncate(time.Second))
 }
 
 func randKey() string {

@@ -108,9 +108,7 @@ func (db *DB) Migrate(ctx MigrationContext) error {
 		construct(ctx, "202609241500", migrateTrackISRCUniquePerTrack),
 		construct(ctx, "202610081200", migrateClearNegativeAudioProperties),
 		construct(ctx, "202610221200", migrateAddAudioProperties),
-		construct(ctx, "202611201100", func(tx *gorm.DB, _ MigrationContext) error {
-			return tx.AutoMigrate(AlbumInfo{}).Error
-		}),
+		construct(ctx, "202611201100", migrateAddAlbumInfoLastFMGenres),
 		construct(ctx, "202612051200", migrateClearInvalidMusicBrainzIDs),
 	}
 
@@ -1139,6 +1137,16 @@ func migrateClearNegativeAudioProperties(tx *gorm.DB, _ MigrationContext) error 
 
 func migrateAddAudioProperties(tx *gorm.DB, _ MigrationContext) error {
 	return tx.AutoMigrate(Track{}, PodcastEpisode{}).Error
+}
+
+func migrateAddAlbumInfoLastFMGenres(tx *gorm.DB, _ MigrationContext) error {
+	if err := tx.AutoMigrate(AlbumInfo{}).Error; err != nil {
+		return err
+	}
+	// Mark pre-existing rows without genres stale so they lazily refresh on view.
+	return tx.Model(&AlbumInfo{}).
+		Where("last_fm_genres = '' OR last_fm_genres IS NULL").
+		UpdateColumn("updated_at", time.Time{}).Error
 }
 
 func migrateClearInvalidMusicBrainzIDs(tx *gorm.DB, _ MigrationContext) error {
