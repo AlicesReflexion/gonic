@@ -1,8 +1,19 @@
 package ctrlsubsonic
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
 	"net/url"
 	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/infocache/albuminfocache"
+	"go.senan.xyz/gonic/lastfm"
+	"go.senan.xyz/gonic/lastfm/mockclient"
 )
 
 func TestGetArtists(t *testing.T) {
@@ -139,4 +150,86 @@ func TestGetArtistInfoTwo(t *testing.T) {
 		// local DB as stubs (LEFT JOIN branch of ArtistWithRolesAndAlbumCount)
 		query{url.Values{"id": {f.artistA.SID().String()}, "includeNotPresent": {"true"}}, "artist_a_incl_not_present", false},
 	)
+}
+
+func TestGetAlbumAsyncLastFMGenres(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+
+	started := make(chan struct{}, 4)
+	release := make(chan struct{})
+	client := lastfm.NewClientCustom(
+		"agent",
+		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+			started <- struct{}{}
+			<-release
+			w.WriteHeader(http.StatusOK)
+			fmt.Fprint(w, `<lfm status="ok"><album><tags><tag><name>Euro House</name></tag><tag><name>rock</name></tag></tags></album></lfm>`)
+		}),
+		func() (string, string, string, error) { return "key", "secret", "", nil },
+	)
+
+	cache := albuminfocache.New(f.contr.dbc, client, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- cache.Run(ctx) }()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+
+	f.contr.lastFMClient = client
+	f.contr.albumInfoCache = cache
+
+	// Seed a stale cached AlbumInfo row for albumAA.
+	staleAt := time.Now().Add(-31 * 24 * time.Hour)
+	require.NoError(t, f.contr.dbc.Save(&db.AlbumInfo{
+		ID:           f.albumAA.ID,
+		LastFMGenres: "Synth-pop; ;Rock",
+	}).Error)
+	require.NoError(t, f.contr.dbc.Model(&db.AlbumInfo{}).Where("id=?", f.albumAA.ID).UpdateColumn("updated_at", staleAt).Error)
+
+	parseGenres := func(raw string) (string, []string) {
+		var resp struct {
+			SubsonicResponse struct {
+				Album struct {
+					Genre  string `json:"genre"`
+					Genres []struct {
+						Name string `json:"name"`
+					} `json:"genres"`
+				} `json:"album"`
+			} `json:"subsonic-response"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(raw), &resp))
+		names := make([]string, 0, len(resp.SubsonicResponse.Album.Genres))
+		for _, g := range resp.SubsonicResponse.Album.Genres {
+			names = append(names, g.Name)
+		}
+		return resp.SubsonicResponse.Album.Genre, names
+	}
+
+	// Stale album returns cached genres immediately while upstream is blocked.
+	genre, genres := parseGenres(f.query(t, f.contr.ServeGetAlbum, f.admin, url.Values{"id": {f.albumAA.SID().String()}}))
+	require.Equal(t, "Synth-pop", genre)
+	require.Equal(t, []string{"Synth-pop", "Rock"}, genres)
+	<-started
+
+	// Cold album (no AlbumInfo row) also returns immediately with local file genres while blocked.
+	coldGenre, coldGenres := parseGenres(f.query(t, f.contr.ServeGetAlbum, f.admin, url.Values{"id": {f.albumAB.SID().String()}}))
+	require.NotEmpty(t, coldGenre)
+	require.NotContains(t, coldGenres, "Euro House")
+
+	// Unblock upstream so async refreshes finish.
+	close(release)
+
+	require.Eventually(t, func() bool {
+		g, gs := parseGenres(f.query(t, f.contr.ServeGetAlbum, f.admin, url.Values{"id": {f.albumAA.SID().String()}}))
+		return g == "Euro House" && len(gs) >= 2 && gs[0] == "Euro House" && gs[1] == "rock"
+	}, 2*time.Second, 15*time.Millisecond)
+
+	require.Eventually(t, func() bool {
+		g, _ := parseGenres(f.query(t, f.contr.ServeGetAlbum, f.admin, url.Values{"id": {f.albumAB.SID().String()}}))
+		return g == "Euro House"
+	}, 2*time.Second, 15*time.Millisecond)
 }

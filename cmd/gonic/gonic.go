@@ -482,6 +482,11 @@ func main() {
 	})
 
 	errgrp.Go(func() error {
+		defer logJob("refresh album info")()
+		return albumInfoCache.Run(ctx)
+	})
+
+	errgrp.Go(func() error {
 		if _, _, _, err := lastfmClientSettingsFunc(); err != nil {
 			return nil
 		}

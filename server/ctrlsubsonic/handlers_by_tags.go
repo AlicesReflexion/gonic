@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jinzhu/gorm"
@@ -133,6 +134,14 @@ func (c *Controller) ServeGetAlbum(r *http.Request) *spec.Response {
 
 	sub := spec.NewResponse()
 	sub.Album = spec.NewAlbumByTags(album, album.Credits)
+	if c.lastFMClient != nil && c.albumInfoCache != nil {
+		info, err := c.albumInfoCache.GetCachedAndRefresh(r.Context(), album.ID)
+		if err != nil {
+			log.Printf("error getting cached album info for %q: %v", album.TagTitle, err)
+		} else if info != nil {
+			mergeAlbumGenres(sub.Album, info.GetLastFMGenres())
+		}
+	}
 	sub.Album.Tracks = make([]*spec.TrackChild, len(tracks))
 
 	client := params.GetOr("c", "")
@@ -143,6 +152,40 @@ func (c *Controller) ServeGetAlbum(r *http.Request) *spec.Response {
 		sub.Album.Tracks[i].TranscodeMeta = transcodeMeta
 	}
 	return sub
+}
+
+func mergeAlbumGenres(album *spec.Album, extra []string) {
+	if len(extra) == 0 {
+		return
+	}
+	seen := make(map[string]struct{}, len(extra)+len(album.Genres))
+	merged := make([]*spec.GenreRef, 0, len(extra)+len(album.Genres))
+	for _, raw := range extra {
+		name := strings.TrimSpace(raw)
+		if name == "" {
+			continue
+		}
+		key := strings.ToLower(name)
+		if _, ok := seen[key]; !ok {
+			merged = append(merged, &spec.GenreRef{Name: name})
+			seen[key] = struct{}{}
+		}
+	}
+	if len(merged) == 0 {
+		return
+	}
+	for _, genre := range album.Genres {
+		if genre == nil {
+			continue
+		}
+		key := strings.ToLower(genre.Name)
+		if _, ok := seen[key]; !ok {
+			merged = append(merged, genre)
+			seen[key] = struct{}{}
+		}
+	}
+	album.Genre = merged[0].Name
+	album.Genres = merged
 }
 
 // ServeGetAlbumListTwo handles the getAlbumList2 view.

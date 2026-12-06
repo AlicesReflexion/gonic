@@ -40,6 +40,7 @@ type AlbumInfoCache struct {
 
 	mu          sync.Mutex
 	running     bool
+	stopped     bool
 	runCtx      context.Context
 	queue       chan int
 	queued      map[int]struct{}
@@ -67,12 +68,14 @@ func (a *AlbumInfoCache) Run(ctx context.Context) error {
 		return fmt.Errorf("album info cache worker already running")
 	}
 	a.running = true
+	a.stopped = false
 	a.runCtx = ctx
 	a.mu.Unlock()
 
 	defer func() {
 		a.mu.Lock()
 		a.running = false
+		a.stopped = true
 		a.runCtx = nil
 		for {
 			select {
@@ -127,7 +130,7 @@ func (a *AlbumInfoCache) enqueueRefresh(albumID int) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	if !a.running {
+	if a.stopped {
 		return false
 	}
 	if _, ok := a.queued[albumID]; ok {
