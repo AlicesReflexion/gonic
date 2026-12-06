@@ -440,6 +440,12 @@ func (c *Client) makeRequestContext(ctx context.Context, method string, params u
 	if lastfm.Error.Code != 0 {
 		return LastFM{}, &APIError{Code: lastfm.Error.Code, Message: lastfm.Error.Value}
 	}
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return LastFM{}, fmt.Errorf("unexpected status %d", resp.StatusCode)
+	}
+	if lastfm.Status != "" && !strings.EqualFold(lastfm.Status, "ok") {
+		return LastFM{}, fmt.Errorf("unexpected lastfm status %q", lastfm.Status)
+	}
 	return lastfm, nil
 }
 

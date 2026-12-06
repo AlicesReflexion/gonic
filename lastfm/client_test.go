@@ -701,8 +701,14 @@ func TestAPIErrorClassificationAndIsConfigured(t *testing.T) {
 		require.Equal(t, tc.auth, apiErr.IsAuthError())
 	}
 
-	// HTTP 429 and 5xx must fail even if the response body contains valid Last.fm XML.
-	for _, status := range []int{http.StatusTooManyRequests, http.StatusServiceUnavailable} {
+	// Non-2xx responses (401, 403, 429, 503) must fail even if the body contains success XML,
+	// while a 403 carrying a Last.fm <error> body still decodes as a typed APIError.
+	for _, status := range []int{
+		http.StatusUnauthorized,
+		http.StatusForbidden,
+		http.StatusTooManyRequests,
+		http.StatusServiceUnavailable,
+	} {
 		client := lastfm.NewClientCustom(
 			"agent",
 			mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
@@ -715,4 +721,18 @@ func TestAPIErrorClassificationAndIsConfigured(t *testing.T) {
 		require.Error(t, err)
 		require.NotErrorIs(t, err, lastfm.ErrLastFM)
 	}
+
+	authErrClient := lastfm.NewClientCustom(
+		"agent",
+		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusForbidden)
+			fmt.Fprint(w, `<lfm status="failed"><error code="10">Invalid API key</error></lfm>`)
+		}),
+		func() (string, string, string, error) { return "apiKey1", "", "", nil },
+	)
+	_, err := authErrClient.AlbumGetInfoContext(context.Background(), "Cher", "Believe")
+	var authAPIErr *lastfm.APIError
+	require.ErrorAs(t, err, &authAPIErr)
+	require.Equal(t, uint(10), authAPIErr.Code)
+	require.True(t, authAPIErr.IsAuthError())
 }

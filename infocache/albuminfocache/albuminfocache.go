@@ -111,13 +111,26 @@ func (a *AlbumInfoCache) Run(ctx context.Context) error {
 }
 
 func (a *AlbumInfoCache) syncConfigState() {
-	configured := a.lastfmClient != nil && a.lastfmClient.IsConfigured()
+	if a.lastfmClient == nil {
+		return
+	}
+	configured := a.lastfmClient.IsConfigured()
 	a.mu.Lock()
-	if configured && !a.lastConfigured {
+	transitioned := configured && !a.lastConfigured
+	if transitioned {
 		clear(a.failedUntil)
 	}
 	a.lastConfigured = configured
 	a.mu.Unlock()
+
+	if transitioned {
+		// Expire rows cached while Last.fm was unconfigured so they lazily enrich on view.
+		if err := a.db.Model(&db.AlbumInfo{}).
+			Where("last_fm_url = '' AND last_fm_notes = '' AND last_fm_genres = ''").
+			UpdateColumn("updated_at", time.Time{}).Error; err != nil {
+			log.Printf("error expiring unenriched album info rows: %v", err)
+		}
+	}
 }
 
 func (a *AlbumInfoCache) inFailureBackoff(albumID int) bool {
@@ -228,13 +241,21 @@ func (a *AlbumInfoCache) recordFailureLocked(albumID int, now time.Time) {
 }
 
 func (a *AlbumInfoCache) refreshOne(ctx context.Context, albumID int) {
-	var failed bool
+	const (
+		refreshSkipped = iota
+		refreshSucceeded
+		refreshFailed
+	)
+	outcome := refreshSkipped
 	defer func() {
 		a.mu.Lock()
 		delete(a.queued, albumID)
-		if failed && ctx.Err() == nil {
-			a.recordFailureLocked(albumID, a.now())
-		} else if !failed {
+		switch outcome {
+		case refreshFailed:
+			if ctx.Err() == nil {
+				a.recordFailureLocked(albumID, a.now())
+			}
+		case refreshSucceeded:
 			delete(a.failedUntil, albumID)
 		}
 		a.mu.Unlock()
@@ -243,24 +264,27 @@ func (a *AlbumInfoCache) refreshOne(ctx context.Context, albumID int) {
 	if ctx.Err() != nil {
 		return
 	}
+	if a.inFailureBackoff(albumID) {
+		return
+	}
 
 	var album db.Album
 	if err := a.db.Find(&album, "id=?", albumID).Error; err != nil {
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			log.Printf("error finding album %d for async info refresh: %v", albumID, err)
 		}
-		failed = true
+		outcome = refreshFailed
 		return
 	}
 	if album.TagAlbumArtist == "" || album.TagTitle == "" {
-		failed = true
+		outcome = refreshFailed
 		return
 	}
 
 	var albumInfo db.AlbumInfo
 	if err := a.db.Find(&albumInfo, "id=?", albumID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		log.Printf("error finding album info %d for async refresh: %v", albumID, err)
-		failed = true
+		outcome = refreshFailed
 		return
 	}
 	if albumInfo.ID != 0 && a.now().Sub(albumInfo.UpdatedAt) <= keepFor {
@@ -268,12 +292,13 @@ func (a *AlbumInfoCache) refreshOne(ctx context.Context, albumID int) {
 	}
 
 	if _, err := a.lookupShared(ctx, &album); err != nil {
-		if ctx.Err() == nil {
+		if ctx.Err() == nil && !errors.Is(err, context.Canceled) {
 			log.Printf("error refreshing album info for %q: %v", album.TagTitle, err)
-			failed = true
+			outcome = refreshFailed
 		}
 		return
 	}
+	outcome = refreshSucceeded
 }
 
 func (a *AlbumInfoCache) lookupShared(ctx context.Context, album *db.Album) (*db.AlbumInfo, error) {
@@ -352,8 +377,10 @@ func (a *AlbumInfoCache) GetOrLookup(ctx context.Context, albumID int) (*db.Albu
 		}
 		refreshed, err := a.lookupShared(ctx, &album)
 		if err != nil {
-			if ctx.Err() == nil {
+			if ctx.Err() == nil && !errors.Is(err, context.Canceled) {
 				a.recordFailure(albumID)
+			}
+			if ctx.Err() == nil {
 				var latest db.AlbumInfo
 				if dbErr := a.db.Find(&latest, "id=?", albumID).Error; dbErr == nil && latest.ID != 0 {
 					return &latest, nil
@@ -381,15 +408,13 @@ func (a *AlbumInfoCache) Get(ctx context.Context, albumID int) (*db.AlbumInfo, e
 
 // shouldPreserveStaleOnLastFMError reports whether a Last.fm failure should keep
 // UpdatedAt stale (triggering short backoff rather than a 30-day negative cache):
-// true for transport/HTTP errors, transient API codes (8/11/16/29), auth/key
-// errors (10/26), and unconfigured credentials; false for permanent errors such
-// as "Album not found" (code 6).
+// true for transport/HTTP errors, transient API codes (8/11/16/29), and auth/key
+// errors (10/26); false for permanent errors ("Album not found" code 6) and
+// unconfigured credentials (which cache MB-only rows for 30d until credentials
+// are added and syncConfigState expires them).
 func shouldPreserveStaleOnLastFMError(err error) bool {
-	if err == nil {
+	if err == nil || errors.Is(err, lastfm.ErrNotConfigured) {
 		return false
-	}
-	if errors.Is(err, lastfm.ErrNotConfigured) {
-		return true
 	}
 	var apiErr *lastfm.APIError
 	if errors.As(err, &apiErr) {

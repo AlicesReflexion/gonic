@@ -405,8 +405,24 @@ func TestUnconfiguredToConfiguredAndGetOrLookupBackoff(t *testing.T) {
 	require.NoError(t, m.DB().Where("tag_title != '' AND tag_album_artist != ''").Order("id").Find(&albums).Error)
 	require.GreaterOrEqual(t, len(albums), 2)
 
-	// 1) Unconfigured -> configured transition: viewing GetOrLookup while unconfigured
-	// must NOT lock out Last.fm for 30 days once credentials are added.
+	// 1) Unconfigured -> configured transition: while unconfigured, GetOrLookup caches MB-only
+	// rows for 30 days (no repeated MB queries or errors); once credentials become configured,
+	// syncConfigState expires unenriched rows so they immediately fetch Last.fm genres.
+	const mbid = "33333333-3333-3333-3333-333333333333"
+	albums[0].TagBrainzID = mbid
+	require.NoError(t, m.DB().Save(&albums[0]).Error)
+
+	var mbCalls atomic.Int32
+	mbSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mbCalls.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"id":"33333333-3333-3333-3333-333333333333","disambiguation":"remaster"}`)
+	}))
+	t.Cleanup(mbSrv.Close)
+	mbClient := musicbrainz.NewClient("agent")
+	mbClient.BaseURL = mbSrv.URL + "/"
+	mbClient.HTTPClient = mbSrv.Client()
+
 	var configured atomic.Bool
 	var calls atomic.Int32
 	client := lastfm.NewClientCustom(
@@ -424,16 +440,20 @@ func TestUnconfiguredToConfiguredAndGetOrLookupBackoff(t *testing.T) {
 		},
 	)
 
-	cache := New(m.DB(), client, nil)
-	_, err := cache.GetOrLookup(context.Background(), albums[0].ID)
-	require.Error(t, err)
+	cache := New(m.DB(), client, mbClient)
+	unconf1, err := cache.GetOrLookup(context.Background(), albums[0].ID)
+	require.NoError(t, err)
+	require.Equal(t, "remaster", unconf1.MusicBrainzDisambiguation)
 	require.Equal(t, int32(0), calls.Load())
+	require.Equal(t, int32(1), mbCalls.Load())
 
-	// Repeated call while still unconfigured hits backoff cleanly.
-	_, err = cache.GetOrLookup(context.Background(), albums[0].ID)
-	require.ErrorIs(t, err, errLookupInBackoff)
+	// Repeated call while still unconfigured serves the 30-day cached MB row without re-querying MB.
+	unconf2, err := cache.GetOrLookup(context.Background(), albums[0].ID)
+	require.NoError(t, err)
+	require.Equal(t, "remaster", unconf2.MusicBrainzDisambiguation)
+	require.Equal(t, int32(1), mbCalls.Load())
 
-	// Once Last.fm credentials become configured, backoff clears and lookup succeeds immediately.
+	// Once Last.fm credentials become configured, unenriched rows expire and enrich immediately.
 	configured.Store(true)
 	enriched, err := cache.GetOrLookup(context.Background(), albums[0].ID)
 	require.NoError(t, err)
@@ -472,6 +492,12 @@ func TestUnconfiguredToConfiguredAndGetOrLookupBackoff(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "StaleGenre", got3.LastFMGenres)
 	require.Equal(t, int32(1), failCalls.Load())
+
+	// 3) refreshOne skips an already-queued album if a foreground failure installed backoff first,
+	// and preserves the backoff entry instead of clearing it.
+	cache2.refreshOne(context.Background(), albums[1].ID)
+	require.Equal(t, int32(1), failCalls.Load())
+	require.True(t, cache2.inFailureBackoff(albums[1].ID))
 }
 
 func TestGetOrLookupCoalescesWithAsyncRefresh(t *testing.T) {
