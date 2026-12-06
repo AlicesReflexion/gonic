@@ -33,29 +33,35 @@ type AlbumInfoCache struct {
 	lastfmClient *lastfm.Client
 	mbClient     *musicbrainz.Client
 
-	now func() time.Time
+	now                  func() time.Time
+	onSingleflightJoined func()
 
 	sf singleflight.Group
 	wg sync.WaitGroup
 
-	mu          sync.Mutex
-	running     bool
-	stopped     bool
-	runCtx      context.Context
-	queue       chan int
-	queued      map[int]struct{}
-	failedUntil map[int]time.Time
+	mu             sync.Mutex
+	active         bool
+	running        bool
+	stopped        bool
+	lastConfigured bool
+	runCtx         context.Context
+	queue          chan int
+	queued         map[int]struct{}
+	failedUntil    map[int]time.Time
 }
+
+var errLookupInBackoff = errors.New("album info lookup in backoff")
 
 func New(db *db.DB, lastfmClient *lastfm.Client, mbClient *musicbrainz.Client) *AlbumInfoCache {
 	return &AlbumInfoCache{
-		db:           db,
-		lastfmClient: lastfmClient,
-		mbClient:     mbClient,
-		now:          time.Now,
-		queue:        make(chan int, asyncQueueSize),
-		queued:       make(map[int]struct{}),
-		failedUntil:  make(map[int]time.Time),
+		db:             db,
+		lastfmClient:   lastfmClient,
+		mbClient:       mbClient,
+		now:            time.Now,
+		lastConfigured: lastfmClient != nil && lastfmClient.IsConfigured(),
+		queue:          make(chan int, asyncQueueSize),
+		queued:         make(map[int]struct{}),
+		failedUntil:    make(map[int]time.Time),
 	}
 }
 
@@ -63,10 +69,11 @@ func New(db *db.DB, lastfmClient *lastfm.Client, mbClient *musicbrainz.Client) *
 // Any in-flight lookup is cancelled and awaited before Run returns.
 func (a *AlbumInfoCache) Run(ctx context.Context) error {
 	a.mu.Lock()
-	if a.running {
+	if a.active {
 		a.mu.Unlock()
 		return fmt.Errorf("album info cache worker already running")
 	}
+	a.active = true
 	a.running = true
 	a.stopped = false
 	a.runCtx = ctx
@@ -88,6 +95,9 @@ func (a *AlbumInfoCache) Run(ctx context.Context) error {
 	drained:
 		a.mu.Unlock()
 		a.wg.Wait()
+		a.mu.Lock()
+		a.active = false
+		a.mu.Unlock()
 	}()
 
 	for {
@@ -100,6 +110,44 @@ func (a *AlbumInfoCache) Run(ctx context.Context) error {
 	}
 }
 
+func (a *AlbumInfoCache) syncConfigState() {
+	configured := a.lastfmClient != nil && a.lastfmClient.IsConfigured()
+	a.mu.Lock()
+	if configured && !a.lastConfigured {
+		clear(a.failedUntil)
+	}
+	a.lastConfigured = configured
+	a.mu.Unlock()
+}
+
+func (a *AlbumInfoCache) inFailureBackoff(albumID int) bool {
+	now := a.now()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	until, ok := a.failedUntil[albumID]
+	if !ok {
+		return false
+	}
+	if now.Before(until) {
+		return true
+	}
+	delete(a.failedUntil, albumID)
+	return false
+}
+
+func (a *AlbumInfoCache) recordFailure(albumID int) {
+	now := a.now()
+	a.mu.Lock()
+	a.recordFailureLocked(albumID, now)
+	a.mu.Unlock()
+}
+
+func (a *AlbumInfoCache) clearFailure(albumID int) {
+	a.mu.Lock()
+	delete(a.failedUntil, albumID)
+	a.mu.Unlock()
+}
+
 // GetCachedAndRefresh returns any cached AlbumInfo immediately without blocking
 // on upstream requests. When the entry is missing or expired, it schedules an
 // asynchronous refresh on the background worker (when Run is active).
@@ -108,6 +156,7 @@ func (a *AlbumInfoCache) GetCachedAndRefresh(ctx context.Context, albumID int) (
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	a.syncConfigState()
 
 	var albumInfo db.AlbumInfo
 	if err := a.db.Find(&albumInfo, "id=?", albumID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -261,6 +310,9 @@ func (a *AlbumInfoCache) lookupShared(ctx context.Context, album *db.Album) (*db
 		defer cancel()
 		return a.Lookup(lookupCtx, album)
 	})
+	if a.onSingleflightJoined != nil {
+		a.onSingleflightJoined()
+	}
 
 	select {
 	case <-ctx.Done():
@@ -276,6 +328,8 @@ func (a *AlbumInfoCache) lookupShared(ctx context.Context, album *db.Album) (*db
 }
 
 func (a *AlbumInfoCache) GetOrLookup(ctx context.Context, albumID int) (*db.AlbumInfo, error) {
+	a.syncConfigState()
+
 	var album db.Album
 	if err := a.db.Find(&album, "id=?", albumID).Error; err != nil {
 		return nil, fmt.Errorf("find album in db: %w", err)
@@ -290,9 +344,16 @@ func (a *AlbumInfoCache) GetOrLookup(ctx context.Context, albumID int) (*db.Albu
 	}
 
 	if albumInfo.ID == 0 || a.now().Sub(albumInfo.UpdatedAt) > keepFor {
+		if a.inFailureBackoff(albumID) {
+			if albumInfo.ID != 0 {
+				return &albumInfo, nil
+			}
+			return nil, errLookupInBackoff
+		}
 		refreshed, err := a.lookupShared(ctx, &album)
 		if err != nil {
 			if ctx.Err() == nil {
+				a.recordFailure(albumID)
 				var latest db.AlbumInfo
 				if dbErr := a.db.Find(&latest, "id=?", albumID).Error; dbErr == nil && latest.ID != 0 {
 					return &latest, nil
@@ -303,6 +364,7 @@ func (a *AlbumInfoCache) GetOrLookup(ctx context.Context, albumID int) (*db.Albu
 			}
 			return nil, err
 		}
+		a.clearFailure(albumID)
 		return refreshed, nil
 	}
 
@@ -317,13 +379,21 @@ func (a *AlbumInfoCache) Get(ctx context.Context, albumID int) (*db.AlbumInfo, e
 	return &albumInfo, nil
 }
 
-func isTransientLastFMError(err error) bool {
-	if err == nil || errors.Is(err, lastfm.ErrNotConfigured) {
+// shouldPreserveStaleOnLastFMError reports whether a Last.fm failure should keep
+// UpdatedAt stale (triggering short backoff rather than a 30-day negative cache):
+// true for transport/HTTP errors, transient API codes (8/11/16/29), auth/key
+// errors (10/26), and unconfigured credentials; false for permanent errors such
+// as "Album not found" (code 6).
+func shouldPreserveStaleOnLastFMError(err error) bool {
+	if err == nil {
 		return false
+	}
+	if errors.Is(err, lastfm.ErrNotConfigured) {
+		return true
 	}
 	var apiErr *lastfm.APIError
 	if errors.As(err, &apiErr) {
-		return apiErr.IsTransient()
+		return apiErr.IsTransient() || apiErr.IsAuthError()
 	}
 	return true
 }
@@ -352,7 +422,7 @@ func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.Album
 	if a.lastfmClient != nil && lastfmErr == nil {
 		var names []string
 		for _, tag := range info.Tags.Tag {
-			if name := strings.TrimSpace(tag.Name); name != "" {
+			if name := strings.TrimSpace(strings.ReplaceAll(tag.Name, ";", " ")); name != "" {
 				names = append(names, name)
 			}
 		}
@@ -387,9 +457,9 @@ func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.Album
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if a.lastfmClient != nil && isTransientLastFMError(lastfmErr) {
+	if a.lastfmClient != nil && shouldPreserveStaleOnLastFMError(lastfmErr) {
 		// Persist any newly resolved MusicBrainz facts without advancing UpdatedAt,
-		// so transient Last.fm outages still retry after the short backoff instead of 30d.
+		// so transient/auth/unconfigured Last.fm errors do not lock out enrichment for 30d.
 		if release != nil {
 			if err := a.db.Transaction(func(tx *db.DB) error {
 				if err := tx.Save(&albumInfo).Error; err != nil {

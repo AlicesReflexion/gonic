@@ -327,16 +327,58 @@ func TestLookupErrorClassificationMBPreservationAndEmptyTags(t *testing.T) {
 	require.Equal(t, albums[2].ID, neg.ID)
 	require.True(t, time.Since(neg.UpdatedAt) < time.Minute)
 
-	// 4) Unconfigured Last.fm (ErrNotConfigured) saves row without error so it negative-caches cleanly.
-	unconfiguredClient := lastfm.NewClient("agent", func() (string, string, string, error) {
-		return "", "", "", lastfm.ErrNotConfigured
-	})
-	cache4 := New(m.DB(), unconfiguredClient, nil)
-	unconf, err := cache4.Lookup(context.Background(), &albums[3])
-	require.NoError(t, err)
-	require.Equal(t, albums[3].ID, unconf.ID)
+	// 4) Bad/suspended API key (codes 10, 26) does NOT negative-cache for 30 days.
+	for _, code := range []uint{10, 26} {
+		badKeyClient := lastfm.NewClientCustom(
+			"agent",
+			mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusOK)
+				fmt.Fprintf(w, `<lfm status="failed"><error code="%d">bad key</error></lfm>`, code)
+			}),
+			func() (string, string, string, error) { return "bad", "secret", "", nil },
+		)
+		badCache := New(m.DB(), badKeyClient, nil)
+		_, err := badCache.Lookup(context.Background(), &albums[3])
+		require.Error(t, err)
+		_, getErr := badCache.Get(context.Background(), albums[3].ID)
+		require.Error(t, getErr)
+	}
 
-	// 5) Successful empty tag list clears previously cached LastFMGenres.
+	// 5) Transient HTTP 500 with NO MusicBrainz release writes nothing on cold album
+	// and preserves existing stale UpdatedAt without bumping it.
+	_, err = cache2.Lookup(context.Background(), &albums[3])
+	require.Error(t, err)
+	_, getErr = cache2.Get(context.Background(), albums[3].ID)
+	require.Error(t, getErr)
+
+	staleOnlyAt := time.Now().Add(-keepFor - 2*time.Hour).UTC().Truncate(time.Second)
+	require.NoError(t, m.DB().Save(&db.AlbumInfo{
+		ID:           albums[3].ID,
+		LastFMGenres: "StillStale",
+	}).Error)
+	require.NoError(t, m.DB().Model(&db.AlbumInfo{}).Where("id=?", albums[3].ID).UpdateColumn("updated_at", staleOnlyAt).Error)
+	failNoMB := New(m.DB(), failClient, nil)
+	_, err = failNoMB.Lookup(context.Background(), &albums[3])
+	require.Error(t, err)
+	stillStale, err := failNoMB.Get(context.Background(), albums[3].ID)
+	require.NoError(t, err)
+	require.Equal(t, "StillStale", stillStale.LastFMGenres)
+	require.Equal(t, staleOnlyAt, stillStale.UpdatedAt.UTC().Truncate(time.Second))
+
+	// 6) Semicolon inside a tag name is sanitized so it does not split into two genres,
+	// and a successful empty tag list clears previously cached LastFMGenres.
+	semiClient := lastfm.NewClientCustom(
+		"agent",
+		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			fmt.Fprint(w, `<lfm status="ok"><album><tags><tag><name>rock;pop</name></tag></tags></album></lfm>`)
+		}),
+		func() (string, string, string, error) { return "key", "secret", "", nil },
+	)
+	semiRes, err := New(m.DB(), semiClient, nil).Lookup(context.Background(), &albums[1])
+	require.NoError(t, err)
+	require.Equal(t, []string{"rock pop"}, semiRes.GetLastFMGenres())
+
 	emptyTagsClient := lastfm.NewClientCustom(
 		"agent",
 		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
@@ -352,6 +394,86 @@ func TestLookupErrorClassificationMBPreservationAndEmptyTags(t *testing.T) {
 	require.True(t, time.Since(cleared.UpdatedAt) < time.Minute)
 }
 
+func TestUnconfiguredToConfiguredAndGetOrLookupBackoff(t *testing.T) {
+	t.Parallel()
+
+	m := mockfs.New(t)
+	m.AddItems()
+	m.ScanAndClean()
+
+	var albums []db.Album
+	require.NoError(t, m.DB().Where("tag_title != '' AND tag_album_artist != ''").Order("id").Find(&albums).Error)
+	require.GreaterOrEqual(t, len(albums), 2)
+
+	// 1) Unconfigured -> configured transition: viewing GetOrLookup while unconfigured
+	// must NOT lock out Last.fm for 30 days once credentials are added.
+	var configured atomic.Bool
+	var calls atomic.Int32
+	client := lastfm.NewClientCustom(
+		"agent",
+		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			w.WriteHeader(http.StatusOK)
+			fmt.Fprint(w, `<lfm status="ok"><album><tags><tag><name>Enriched</name></tag></tags></album></lfm>`)
+		}),
+		func() (string, string, string, error) {
+			if !configured.Load() {
+				return "", "", "", lastfm.ErrNotConfigured
+			}
+			return "key", "secret", "", nil
+		},
+	)
+
+	cache := New(m.DB(), client, nil)
+	_, err := cache.GetOrLookup(context.Background(), albums[0].ID)
+	require.Error(t, err)
+	require.Equal(t, int32(0), calls.Load())
+
+	// Repeated call while still unconfigured hits backoff cleanly.
+	_, err = cache.GetOrLookup(context.Background(), albums[0].ID)
+	require.ErrorIs(t, err, errLookupInBackoff)
+
+	// Once Last.fm credentials become configured, backoff clears and lookup succeeds immediately.
+	configured.Store(true)
+	enriched, err := cache.GetOrLookup(context.Background(), albums[0].ID)
+	require.NoError(t, err)
+	require.Equal(t, "Enriched", enriched.LastFMGenres)
+	require.Equal(t, int32(1), calls.Load())
+
+	// 2) Repeated GetOrLookup during a transient outage respects the 5-minute backoff
+	// and serves stale data without hammering upstream.
+	staleAt := time.Now().Add(-keepFor - time.Hour)
+	require.NoError(t, m.DB().Save(&db.AlbumInfo{
+		ID:           albums[1].ID,
+		LastFMGenres: "StaleGenre",
+	}).Error)
+	require.NoError(t, m.DB().Model(&db.AlbumInfo{}).Where("id=?", albums[1].ID).UpdateColumn("updated_at", staleAt).Error)
+
+	var failCalls atomic.Int32
+	failClient := lastfm.NewClientCustom(
+		"agent",
+		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+			failCalls.Add(1)
+			w.WriteHeader(http.StatusInternalServerError)
+		}),
+		func() (string, string, string, error) { return "key", "secret", "", nil },
+	)
+	cache2 := New(m.DB(), failClient, nil)
+	got1, err := cache2.GetOrLookup(context.Background(), albums[1].ID)
+	require.NoError(t, err)
+	require.Equal(t, "StaleGenre", got1.LastFMGenres)
+	require.Equal(t, int32(1), failCalls.Load())
+
+	// Second and third calls during backoff serve stale data with zero extra upstream requests.
+	got2, err := cache2.GetOrLookup(context.Background(), albums[1].ID)
+	require.NoError(t, err)
+	require.Equal(t, "StaleGenre", got2.LastFMGenres)
+	got3, err := cache2.GetOrLookup(context.Background(), albums[1].ID)
+	require.NoError(t, err)
+	require.Equal(t, "StaleGenre", got3.LastFMGenres)
+	require.Equal(t, int32(1), failCalls.Load())
+}
+
 func TestGetOrLookupCoalescesWithAsyncRefresh(t *testing.T) {
 	t.Parallel()
 
@@ -361,6 +483,7 @@ func TestGetOrLookupCoalescesWithAsyncRefresh(t *testing.T) {
 	album := firstAlbum(t, m)
 
 	started := make(chan struct{}, 2)
+	joined := make(chan struct{}, 2)
 	release, openRelease := newGate(t)
 	var calls atomic.Int32
 	client := lastfm.NewClientCustom(
@@ -380,6 +503,7 @@ func TestGetOrLookupCoalescesWithAsyncRefresh(t *testing.T) {
 	)
 
 	cache := New(m.DB(), client, nil)
+	cache.onSingleflightJoined = func() { joined <- struct{}{} }
 	startWorker(t, cache)
 
 	// Async refresh starts first via GetCachedAndRefresh.
@@ -387,8 +511,9 @@ func TestGetOrLookupCoalescesWithAsyncRefresh(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, info)
 	<-started
+	<-joined // worker joined singleflight
 
-	// Concurrent GetOrLookup joins the in-flight singleflight lookup rather than sending a second request.
+	// Concurrent GetOrLookup deterministically joins the active singleflight BEFORE release opens.
 	lookupDone := make(chan struct{})
 	var got *db.AlbumInfo
 	var lookupErr error
@@ -397,7 +522,8 @@ func TestGetOrLookupCoalescesWithAsyncRefresh(t *testing.T) {
 		got, lookupErr = cache.GetOrLookup(context.Background(), album.ID)
 	}()
 
-	// GetOrLookup must remain blocked on the shared flight until release is opened.
+	<-joined // foreground GetOrLookup is now registered on the in-flight singleflight
+
 	select {
 	case <-lookupDone:
 		t.Fatal("GetOrLookup returned before shared in-flight lookup completed")
@@ -411,6 +537,42 @@ func TestGetOrLookupCoalescesWithAsyncRefresh(t *testing.T) {
 	require.NotNil(t, got)
 	require.Equal(t, "Coalesced", got.LastFMGenres)
 	require.Equal(t, int32(1), calls.Load())
+}
+
+func TestRefreshOneUntaggedMissingAndDuplicateRun(t *testing.T) {
+	t.Parallel()
+
+	m := mockfs.New(t)
+	m.AddItems()
+	m.ScanAndClean()
+
+	// Seed an album missing artist/title metadata.
+	untagged := db.Album{LeftPath: "u", RightPath: "untagged", RootDir: "/"}
+	require.NoError(t, m.DB().Save(&untagged).Error)
+
+	cache := New(m.DB(), nil, nil)
+	startWorker(t, cache)
+
+	// Second concurrent Run must fail with "already running".
+	require.ErrorContains(t, cache.Run(context.Background()), "already running")
+
+	// Untagged album and nonexistent album both record failure backoff and write nothing.
+	const missingID = 999999
+	require.True(t, cache.enqueueRefresh(untagged.ID))
+	require.True(t, cache.enqueueRefresh(missingID))
+
+	require.Eventually(t, func() bool {
+		cache.mu.Lock()
+		defer cache.mu.Unlock()
+		_, uBackoff := cache.failedUntil[untagged.ID]
+		_, mBackoff := cache.failedUntil[missingID]
+		return uBackoff && mBackoff && len(cache.queued) == 0
+	}, 2*time.Second, 10*time.Millisecond)
+
+	_, err := cache.Get(context.Background(), untagged.ID)
+	require.Error(t, err)
+	_, err = cache.Get(context.Background(), missingID)
+	require.Error(t, err)
 }
 
 func TestQueueFullAndBackoffEviction(t *testing.T) {

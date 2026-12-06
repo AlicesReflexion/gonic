@@ -79,6 +79,7 @@ func TestMigrateAddAlbumInfoLastFMGenres(t *testing.T) {
 
 	require.NoError(t, testDB.Save(&Album{ID: 1, LeftPath: "a", RightPath: "b", RootDir: "/"}).Error)
 	require.NoError(t, testDB.Save(&Album{ID: 2, LeftPath: "a", RightPath: "c", RootDir: "/"}).Error)
+	require.NoError(t, testDB.Save(&Album{ID: 3, LeftPath: "a", RightPath: "d", RootDir: "/"}).Error)
 
 	freshAt := time.Now().UTC().Truncate(time.Second)
 	require.NoError(t, testDB.Save(&AlbumInfo{
@@ -95,9 +96,17 @@ func TestMigrateAddAlbumInfoLastFMGenres(t *testing.T) {
 	}).Error)
 	require.NoError(t, testDB.Model(&AlbumInfo{}).Where("id=?", 2).UpdateColumn("updated_at", freshAt).Error)
 
+	// Simulate a pre-migration SQLite row whose newly added last_fm_genres column is NULL.
+	require.NoError(t, testDB.Save(&AlbumInfo{
+		ID:          3,
+		LastFMNotes: "null genres notes",
+		UpdatedAt:   freshAt,
+	}).Error)
+	require.NoError(t, testDB.Exec("UPDATE album_infos SET last_fm_genres = NULL, updated_at = ? WHERE id = ?", freshAt, 3).Error)
+
 	require.NoError(t, migrateAddAlbumInfoLastFMGenres(testDB.DB, MigrationContext{}))
 
-	var row1, row2 AlbumInfo
+	var row1, row2, row3 AlbumInfo
 	require.NoError(t, testDB.First(&row1, "id=?", 1).Error)
 	require.Equal(t, "existing notes", row1.LastFMNotes)
 	require.True(t, row1.UpdatedAt.IsZero())
@@ -105,6 +114,10 @@ func TestMigrateAddAlbumInfoLastFMGenres(t *testing.T) {
 	require.NoError(t, testDB.First(&row2, "id=?", 2).Error)
 	require.Equal(t, "Rock", row2.LastFMGenres)
 	require.Equal(t, freshAt, row2.UpdatedAt.UTC().Truncate(time.Second))
+
+	require.NoError(t, testDB.First(&row3, "id=?", 3).Error)
+	require.Equal(t, "null genres notes", row3.LastFMNotes)
+	require.True(t, row3.UpdatedAt.IsZero())
 }
 
 func randKey() string {
