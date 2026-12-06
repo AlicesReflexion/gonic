@@ -744,8 +744,14 @@ type AlbumInfo struct {
 	UpdatedAt                 time.Time `gorm:"index"`
 	LastFMNotes               string
 	LastFMURL                 string
+	LastFMGenres              string
 	MusicBrainzID             string
 	MusicBrainzDisambiguation string
+}
+
+func (p *AlbumInfo) GetLastFMGenres() []string { return splitList(p.LastFMGenres) }
+func (p *AlbumInfo) SetLastFMGenres(items []string) {
+	p.LastFMGenres = strings.Join(items, ";")
 }
 
 // ScanTime scans time columns computed from SQL expressions like max(...), which have no

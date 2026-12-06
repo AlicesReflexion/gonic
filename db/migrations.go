@@ -108,6 +108,9 @@ func (db *DB) Migrate(ctx MigrationContext) error {
 		construct(ctx, "202609241500", migrateTrackISRCUniquePerTrack),
 		construct(ctx, "202610081200", migrateClearNegativeAudioProperties),
 		construct(ctx, "202610221200", migrateAddAudioProperties),
+		construct(ctx, "202611201100", func(tx *gorm.DB, _ MigrationContext) error {
+			return tx.AutoMigrate(AlbumInfo{}).Error
+		}),
 		construct(ctx, "202612051200", migrateClearInvalidMusicBrainzIDs),
 	}
 

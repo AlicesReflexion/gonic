@@ -68,12 +68,25 @@ func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.Album
 	// lastfm is best-effort. without an api key these calls fail, but we can still resolve
 	// musicbrainz facts from the album's tag-scanned mbid. only overwrite fields when we
 	// actually have new data, so a transient failure can't blank the cached row
-	info, err := a.lastfmClient.AlbumGetInfo(album.TagAlbumArtist, album.TagTitle)
-	if err != nil {
-		log.Printf("error getting lastfm album info for %q: %v", album.TagTitle, err)
-		// non-fatal
+	var info lastfm.Album
+	if a.lastfmClient != nil {
+		var err error
+		info, err = a.lastfmClient.AlbumGetInfoContext(ctx, album.TagAlbumArtist, album.TagTitle)
+		if err != nil {
+			log.Printf("error getting lastfm album info for %q: %v", album.TagTitle, err)
+			// non-fatal
+		}
 	}
 
+	var names []string
+	for _, tag := range info.Tags.Tag {
+		if name := strings.TrimSpace(tag.Name); name != "" {
+			names = append(names, name)
+		}
+	}
+	if len(names) > 0 {
+		albumInfo.SetLastFMGenres(names)
+	}
 	if info.Wiki.Content != "" {
 		albumInfo.LastFMNotes = info.Wiki.Content
 	}
