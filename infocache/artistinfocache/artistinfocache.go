@@ -106,7 +106,16 @@ func (a *ArtistInfoCache) Lookup(ctx context.Context, artist *db.Artist) (*db.Ar
 		}
 	}
 
-	if image := lastFMArtistImage(a.lastfmClient, info.URL); image != "" {
+	var image string
+	for _, img := range info.Image {
+		if img.Text != "" && !strings.Contains(img.Text, "2a96cbd8b46e442fc41c2b86b821562f") {
+			image = img.Text
+		}
+	}
+	if image == "" {
+		image = lastFMArtistImage(a.lastfmClient, info.URL)
+	}
+	if image != "" {
 		artistInfo.ImageURL = image
 	}
 
@@ -164,6 +173,10 @@ func Biography(info *db.ArtistInfo) string {
 	}
 
 	lastFMBio := lastfm.CleanText(info.LastFMBiography)
+	// A Wikipedia-backed summary already includes formation details.
+	if lastFMBio != "" && strings.Contains(info.LastFMBiography, "Read more on Wikipedia</a>") {
+		return lastFMBio
+	}
 
 	switch {
 	case mbInfo != "" && lastFMBio != "":

@@ -57,4 +57,17 @@ func TestInfoCache(t *testing.T) {
 	assert.Greater(artist.ID, 0)
 	assert.NotNil(artist.Info)
 	assert.Equal("Summary", artist.Info.LastFMBiography)
+	assert.Equal("https://last.fm/artist-1-small.png", artist.Info.ImageURL)
+}
+
+func TestBiographyWikipediaSkipsMusicBrainzPrefix(t *testing.T) {
+	t.Parallel()
+
+	info := &db.ArtistInfo{
+		MusicBrainzType:      "Group",
+		MusicBrainzArea:      "London",
+		MusicBrainzBeginDate: "1990",
+		LastFMBiography:      `A band from London. <a href="https://en.wikipedia.org/wiki/Band">Read more on Wikipedia</a>`,
+	}
+	require.Equal(t, "A band from London.", Biography(info))
 }
