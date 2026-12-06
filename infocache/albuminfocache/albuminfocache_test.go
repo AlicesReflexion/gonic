@@ -453,12 +453,45 @@ func TestUnconfiguredToConfiguredAndGetOrLookupBackoff(t *testing.T) {
 	require.Equal(t, "remaster", unconf2.MusicBrainzDisambiguation)
 	require.Equal(t, int32(1), mbCalls.Load())
 
-	// Once Last.fm credentials become configured, unenriched rows expire and enrich immediately.
+	// Once Last.fm credentials become configured - even across a process restart (new AlbumInfoCache) -
+	// persisted unconfigured rows expire and enrich immediately.
 	configured.Store(true)
-	enriched, err := cache.GetOrLookup(context.Background(), albums[0].ID)
+	restartedCache := New(m.DB(), client, mbClient)
+	enriched, err := restartedCache.GetOrLookup(context.Background(), albums[0].ID)
 	require.NoError(t, err)
 	require.Equal(t, "Enriched", enriched.LastFMGenres)
 	require.Equal(t, int32(1), calls.Load())
+
+	// In-flight race: if credentials become configured while an unconfigured Lookup is running,
+	// it must NOT write a fresh 30-day MB-only row.
+	var album2 db.Album
+	require.NoError(t, m.DB().Where("tag_title != '' AND tag_album_artist != '' AND id NOT IN (?,?)", albums[0].ID, albums[1].ID).First(&album2).Error)
+	album2.TagBrainzID = mbid
+	require.NoError(t, m.DB().Save(&album2).Error)
+	var raceConfigured atomic.Bool
+	mbRaceSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Simulate credentials being configured while MusicBrainz lookup is in flight.
+		raceConfigured.Store(true)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"id":"33333333-3333-3333-3333-333333333333","disambiguation":"raced"}`)
+	}))
+	t.Cleanup(mbRaceSrv.Close)
+	mbRaceClient := musicbrainz.NewClient("agent")
+	mbRaceClient.BaseURL = mbRaceSrv.URL + "/"
+	mbRaceClient.HTTPClient = mbRaceSrv.Client()
+	raceClient := lastfm.NewClient("agent", func() (string, string, string, error) {
+		if !raceConfigured.Load() {
+			return "", "", "", lastfm.ErrNotConfigured
+		}
+		return "key", "secret", "", nil
+	})
+	raceCache := New(m.DB(), raceClient, mbRaceClient)
+	_, err = raceCache.Lookup(context.Background(), &album2)
+	require.Error(t, err)
+	racedRow, err := raceCache.Get(context.Background(), album2.ID)
+	require.NoError(t, err)
+	require.Equal(t, "raced", racedRow.MusicBrainzDisambiguation)
+	require.True(t, racedRow.UpdatedAt.IsZero())
 
 	// 2) Repeated GetOrLookup during a transient outage respects the 5-minute backoff
 	// and serves stale data without hammering upstream.

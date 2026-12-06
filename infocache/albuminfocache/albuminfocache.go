@@ -21,11 +21,12 @@ import (
 )
 
 const (
-	keepFor             = 30 * time.Hour * 24
-	asyncQueueSize      = 128
-	asyncLookupTimeout  = 30 * time.Second
-	asyncFailureBackoff = 5 * time.Minute
-	maxBackoffEntries   = 1024
+	keepFor                    = 30 * time.Hour * 24
+	asyncQueueSize             = 128
+	asyncLookupTimeout         = 30 * time.Second
+	asyncFailureBackoff        = 5 * time.Minute
+	maxBackoffEntries          = 1024
+	settingHasUnconfiguredRows = db.SettingKey("album_info_unconfigured_cached")
 )
 
 type AlbumInfoCache struct {
@@ -54,14 +55,13 @@ var errLookupInBackoff = errors.New("album info lookup in backoff")
 
 func New(db *db.DB, lastfmClient *lastfm.Client, mbClient *musicbrainz.Client) *AlbumInfoCache {
 	return &AlbumInfoCache{
-		db:             db,
-		lastfmClient:   lastfmClient,
-		mbClient:       mbClient,
-		now:            time.Now,
-		lastConfigured: lastfmClient != nil && lastfmClient.IsConfigured(),
-		queue:          make(chan int, asyncQueueSize),
-		queued:         make(map[int]struct{}),
-		failedUntil:    make(map[int]time.Time),
+		db:           db,
+		lastfmClient: lastfmClient,
+		mbClient:     mbClient,
+		now:          time.Now,
+		queue:        make(chan int, asyncQueueSize),
+		queued:       make(map[int]struct{}),
+		failedUntil:  make(map[int]time.Time),
 	}
 }
 
@@ -124,11 +124,33 @@ func (a *AlbumInfoCache) syncConfigState() {
 	a.mu.Unlock()
 
 	if transitioned {
-		// Expire rows cached while Last.fm was unconfigured so they lazily enrich on view.
-		if err := a.db.Model(&db.AlbumInfo{}).
-			Where("last_fm_url = '' AND last_fm_notes = '' AND last_fm_genres = ''").
-			UpdateColumn("updated_at", time.Time{}).Error; err != nil {
-			log.Printf("error expiring unenriched album info rows: %v", err)
+		hasUnconfigured, err := a.db.GetSetting(settingHasUnconfiguredRows)
+		if err != nil {
+			log.Printf("error checking unconfigured album info flag: %v", err)
+			a.mu.Lock()
+			a.lastConfigured = false
+			a.mu.Unlock()
+			return
+		}
+		if hasUnconfigured == "1" {
+			// Expire rows cached while Last.fm was unconfigured so they lazily enrich on view.
+			// This may also lazily re-check prior "album not found" (code 6) rows once.
+			if err := a.db.Transaction(func(tx *db.DB) error {
+				if err := tx.Model(&db.AlbumInfo{}).
+					Where("last_fm_url = '' AND last_fm_notes = '' AND last_fm_genres = ''").
+					UpdateColumn("updated_at", time.Time{}).Error; err != nil {
+					return fmt.Errorf("expire unenriched album info rows: %w", err)
+				}
+				if err := tx.SetSetting(settingHasUnconfiguredRows, ""); err != nil {
+					return fmt.Errorf("clear unconfigured album info flag: %w", err)
+				}
+				return nil
+			}); err != nil {
+				log.Printf("error expiring unenriched album info rows: %v", err)
+				a.mu.Lock()
+				a.lastConfigured = false
+				a.mu.Unlock()
+			}
 		}
 	}
 }
@@ -482,9 +504,12 @@ func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.Album
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if a.lastfmClient != nil && shouldPreserveStaleOnLastFMError(lastfmErr) {
+	// If credentials were added while an unconfigured lookup was already in flight,
+	// do not persist a fresh 30-day MB-only row after syncConfigState may have expired them.
+	unconfiguredTurnedConfigured := a.lastfmClient != nil && errors.Is(lastfmErr, lastfm.ErrNotConfigured) && a.lastfmClient.IsConfigured()
+	if a.lastfmClient != nil && (shouldPreserveStaleOnLastFMError(lastfmErr) || unconfiguredTurnedConfigured) {
 		// Persist any newly resolved MusicBrainz facts without advancing UpdatedAt,
-		// so transient/auth/unconfigured Last.fm errors do not lock out enrichment for 30d.
+		// so transient/auth/raced Last.fm errors do not lock out enrichment for 30d.
 		if release != nil {
 			if err := a.db.Transaction(func(tx *db.DB) error {
 				if err := tx.Save(&albumInfo).Error; err != nil {
@@ -499,6 +524,21 @@ func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.Album
 			}
 		}
 		return nil, fmt.Errorf("fetch album info: %w", lastfmErr)
+	}
+
+	if a.lastfmClient != nil && errors.Is(lastfmErr, lastfm.ErrNotConfigured) {
+		if err := a.db.Transaction(func(tx *db.DB) error {
+			if err := tx.Save(&albumInfo).Error; err != nil {
+				return fmt.Errorf("save upstream info: %w", err)
+			}
+			if err := tx.SetSetting(settingHasUnconfiguredRows, "1"); err != nil {
+				return fmt.Errorf("record unconfigured album info flag: %w", err)
+			}
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+		return &albumInfo, nil
 	}
 
 	if err := a.db.Save(&albumInfo).Error; err != nil {

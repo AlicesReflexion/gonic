@@ -434,6 +434,9 @@ func (c *Client) makeRequestContext(ctx context.Context, method string, params u
 
 	var lastfm LastFM
 	if err := xml.NewDecoder(resp.Body).Decode(&lastfm); err != nil {
+		if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+			return LastFM{}, fmt.Errorf("unexpected status %d: %w", resp.StatusCode, err)
+		}
 		return LastFM{}, fmt.Errorf("decoding: %w", err)
 	}
 
