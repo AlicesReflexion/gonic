@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -15,18 +17,255 @@ import (
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/lastfm"
 	"go.senan.xyz/gonic/musicbrainz"
+	"golang.org/x/sync/singleflight"
 )
 
-const keepFor = 30 * time.Hour * 24
+const (
+	keepFor             = 30 * time.Hour * 24
+	asyncQueueSize      = 128
+	asyncLookupTimeout  = 30 * time.Second
+	asyncFailureBackoff = 5 * time.Minute
+	maxBackoffEntries   = 1024
+)
 
 type AlbumInfoCache struct {
 	db           *db.DB
 	lastfmClient *lastfm.Client
 	mbClient     *musicbrainz.Client
+
+	now func() time.Time
+
+	sf singleflight.Group
+	wg sync.WaitGroup
+
+	mu          sync.Mutex
+	running     bool
+	runCtx      context.Context
+	queue       chan int
+	queued      map[int]struct{}
+	failedUntil map[int]time.Time
 }
 
 func New(db *db.DB, lastfmClient *lastfm.Client, mbClient *musicbrainz.Client) *AlbumInfoCache {
-	return &AlbumInfoCache{db: db, lastfmClient: lastfmClient, mbClient: mbClient}
+	return &AlbumInfoCache{
+		db:           db,
+		lastfmClient: lastfmClient,
+		mbClient:     mbClient,
+		now:          time.Now,
+		queue:        make(chan int, asyncQueueSize),
+		queued:       make(map[int]struct{}),
+		failedUntil:  make(map[int]time.Time),
+	}
+}
+
+// Run processes asynchronous album info refresh requests until ctx is cancelled.
+// Any in-flight lookup is cancelled and awaited before Run returns.
+func (a *AlbumInfoCache) Run(ctx context.Context) error {
+	a.mu.Lock()
+	if a.running {
+		a.mu.Unlock()
+		return fmt.Errorf("album info cache worker already running")
+	}
+	a.running = true
+	a.runCtx = ctx
+	a.mu.Unlock()
+
+	defer func() {
+		a.mu.Lock()
+		a.running = false
+		a.runCtx = nil
+		for {
+			select {
+			case id := <-a.queue:
+				delete(a.queued, id)
+			default:
+				goto drained
+			}
+		}
+	drained:
+		a.mu.Unlock()
+		a.wg.Wait()
+	}()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case albumID := <-a.queue:
+			a.refreshOne(ctx, albumID)
+		}
+	}
+}
+
+// GetCachedAndRefresh returns any cached AlbumInfo immediately without blocking
+// on upstream requests. When the entry is missing or expired, it schedules an
+// asynchronous refresh on the background worker (when Run is active).
+// On a cold miss with no cached row, it returns (nil, nil).
+func (a *AlbumInfoCache) GetCachedAndRefresh(ctx context.Context, albumID int) (*db.AlbumInfo, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	var albumInfo db.AlbumInfo
+	if err := a.db.Find(&albumInfo, "id=?", albumID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, fmt.Errorf("find album info in db: %w", err)
+	}
+
+	if albumInfo.ID == 0 {
+		a.enqueueRefresh(albumID)
+		return nil, nil
+	}
+	if a.now().Sub(albumInfo.UpdatedAt) > keepFor {
+		a.enqueueRefresh(albumID)
+	}
+
+	return &albumInfo, nil
+}
+
+func (a *AlbumInfoCache) enqueueRefresh(albumID int) bool {
+	now := a.now()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if !a.running {
+		return false
+	}
+	if _, ok := a.queued[albumID]; ok {
+		return false
+	}
+	if until, ok := a.failedUntil[albumID]; ok {
+		if now.Before(until) {
+			return false
+		}
+		delete(a.failedUntil, albumID)
+	}
+
+	select {
+	case a.queue <- albumID:
+		a.queued[albumID] = struct{}{}
+		return true
+	default:
+		return false
+	}
+}
+
+func (a *AlbumInfoCache) recordFailureLocked(albumID int, now time.Time) {
+	if len(a.failedUntil) >= maxBackoffEntries {
+		for id, until := range a.failedUntil {
+			if !now.Before(until) {
+				delete(a.failedUntil, id)
+			}
+		}
+		if len(a.failedUntil) >= maxBackoffEntries {
+			var oldestID int
+			var oldestUntil time.Time
+			first := true
+			for id, until := range a.failedUntil {
+				if first || until.Before(oldestUntil) {
+					oldestID = id
+					oldestUntil = until
+					first = false
+				}
+			}
+			if !first {
+				delete(a.failedUntil, oldestID)
+			}
+		}
+	}
+	a.failedUntil[albumID] = now.Add(asyncFailureBackoff)
+}
+
+func (a *AlbumInfoCache) refreshOne(ctx context.Context, albumID int) {
+	var failed bool
+	defer func() {
+		a.mu.Lock()
+		delete(a.queued, albumID)
+		if failed && ctx.Err() == nil {
+			a.recordFailureLocked(albumID, a.now())
+		} else if !failed {
+			delete(a.failedUntil, albumID)
+		}
+		a.mu.Unlock()
+	}()
+
+	if ctx.Err() != nil {
+		return
+	}
+
+	var album db.Album
+	if err := a.db.Find(&album, "id=?", albumID).Error; err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			log.Printf("error finding album %d for async info refresh: %v", albumID, err)
+		}
+		failed = true
+		return
+	}
+	if album.TagAlbumArtist == "" || album.TagTitle == "" {
+		failed = true
+		return
+	}
+
+	var albumInfo db.AlbumInfo
+	if err := a.db.Find(&albumInfo, "id=?", albumID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		log.Printf("error finding album info %d for async refresh: %v", albumID, err)
+		failed = true
+		return
+	}
+	if albumInfo.ID != 0 && a.now().Sub(albumInfo.UpdatedAt) <= keepFor {
+		return
+	}
+
+	lookupCtx, cancel := context.WithTimeout(ctx, asyncLookupTimeout)
+	defer cancel()
+	if _, err := a.lookupShared(lookupCtx, &album); err != nil {
+		if ctx.Err() == nil {
+			log.Printf("error refreshing album info for %q: %v", album.TagTitle, err)
+			failed = true
+		}
+		return
+	}
+}
+
+func (a *AlbumInfoCache) lookupShared(ctx context.Context, album *db.Album) (*db.AlbumInfo, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	a.mu.Lock()
+	useWorkerCtx := a.running
+	a.mu.Unlock()
+
+	key := strconv.Itoa(album.ID)
+	ch := a.sf.DoChan(key, func() (any, error) {
+		if !useWorkerCtx {
+			return a.Lookup(ctx, album)
+		}
+		a.mu.Lock()
+		if !a.running {
+			a.mu.Unlock()
+			return nil, context.Canceled
+		}
+		baseCtx := a.runCtx
+		a.wg.Add(1)
+		a.mu.Unlock()
+		defer a.wg.Done()
+
+		lookupCtx, cancel := context.WithTimeout(baseCtx, asyncLookupTimeout)
+		defer cancel()
+		return a.Lookup(lookupCtx, album)
+	})
+
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case res := <-ch:
+		if res.Err != nil {
+			return nil, res.Err
+		}
+		info := res.Val.(*db.AlbumInfo)
+		cp := *info
+		return &cp, nil
+	}
 }
 
 func (a *AlbumInfoCache) GetOrLookup(ctx context.Context, albumID int) (*db.AlbumInfo, error) {
@@ -43,8 +282,15 @@ func (a *AlbumInfoCache) GetOrLookup(ctx context.Context, albumID int) (*db.Albu
 		return nil, fmt.Errorf("find album info in db: %w", err)
 	}
 
-	if albumInfo.ID == 0 || time.Since(albumInfo.UpdatedAt) > keepFor {
-		return a.Lookup(ctx, &album)
+	if albumInfo.ID == 0 || a.now().Sub(albumInfo.UpdatedAt) > keepFor {
+		refreshed, err := a.lookupShared(ctx, &album)
+		if err != nil {
+			if albumInfo.ID != 0 && ctx.Err() == nil {
+				return &albumInfo, nil
+			}
+			return nil, err
+		}
+		return refreshed, nil
 	}
 
 	return &albumInfo, nil
@@ -69,11 +315,11 @@ func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.Album
 	// musicbrainz facts from the album's tag-scanned mbid. only overwrite fields when we
 	// actually have new data, so a transient failure can't blank the cached row
 	var info lastfm.Album
+	var lastfmErr error
 	if a.lastfmClient != nil {
-		var err error
-		info, err = a.lastfmClient.AlbumGetInfoContext(ctx, album.TagAlbumArtist, album.TagTitle)
-		if err != nil {
-			log.Printf("error getting lastfm album info for %q: %v", album.TagTitle, err)
+		info, lastfmErr = a.lastfmClient.AlbumGetInfoContext(ctx, album.TagAlbumArtist, album.TagTitle)
+		if lastfmErr != nil {
+			log.Printf("error getting lastfm album info for %q: %v", album.TagTitle, lastfmErr)
 			// non-fatal
 		}
 	}
@@ -97,7 +343,8 @@ func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.Album
 	mbid := cmp.Or(album.TagBrainzID, info.MBID, albumInfo.MusicBrainzID)
 	albumInfo.MusicBrainzID = mbid
 
-	if release := musicBrainzRelease(ctx, a.mbClient, mbid); release != nil {
+	release := musicBrainzRelease(ctx, a.mbClient, mbid)
+	if release != nil {
 		var parts []string
 		if release.ReleaseGroup != nil && release.ReleaseGroup.Disambiguation != "" {
 			parts = append(parts, release.ReleaseGroup.Disambiguation)
@@ -110,6 +357,13 @@ func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.Album
 		if len(parts) > 0 {
 			albumInfo.MusicBrainzDisambiguation = strings.Join(parts, ", ")
 		}
+	}
+
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if a.lastfmClient != nil && lastfmErr != nil && !errors.Is(lastfmErr, lastfm.ErrLastFM) && release == nil {
+		return nil, fmt.Errorf("fetch album info: %w", lastfmErr)
 	}
 
 	if err := a.db.Save(&albumInfo).Error; err != nil {
