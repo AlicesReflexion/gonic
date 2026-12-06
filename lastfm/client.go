@@ -1,6 +1,7 @@
 package lastfm
 
 import (
+	"context"
 	"crypto/md5"
 	"encoding/hex"
 	"encoding/xml"
@@ -8,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"sort"
 	"strconv"
@@ -77,6 +79,10 @@ func (c *Client) ArtistGetInfo(artistName string) (Artist, error) {
 }
 
 func (c *Client) AlbumGetInfo(artistName, albumName string) (Album, error) {
+	return c.AlbumGetInfoContext(context.Background(), artistName, albumName)
+}
+
+func (c *Client) AlbumGetInfoContext(ctx context.Context, artistName, albumName string) (Album, error) {
 	apiKey, _, language, err := c.settings()
 	if err != nil {
 		return Album{}, fmt.Errorf("get settings: %w", err)
@@ -92,7 +98,7 @@ func (c *Client) AlbumGetInfo(artistName, albumName string) (Album, error) {
 		params.Add("lang", language)
 	}
 
-	resp, err := c.makeRequest(http.MethodGet, params)
+	resp, err := c.makeRequestContext(ctx, http.MethodGet, params)
 	if err != nil {
 		return Album{}, fmt.Errorf("make request: %w", err)
 	}
@@ -354,7 +360,15 @@ func (c *Client) GetCurrentUser(user *db.User) (User, error) {
 }
 
 func (c *Client) makeRequest(method string, params url.Values) (LastFM, error) {
-	req, err := http.NewRequest(method, BaseURL, nil)
+	return c.makeRequestContext(context.Background(), method, params)
+}
+
+func (c *Client) makeRequestContext(ctx context.Context, method string, params url.Values) (LastFM, error) {
+	endpoint := os.Getenv("GONIC_LASTFM_API_URL")
+	if endpoint == "" {
+		endpoint = BaseURL
+	}
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, nil)
 	if err != nil {
 		return LastFM{}, fmt.Errorf("create request: %w", err)
 	}

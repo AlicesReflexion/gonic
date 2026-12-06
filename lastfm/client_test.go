@@ -2,6 +2,7 @@
 package lastfm_test
 
 import (
+	"context"
 	"crypto/md5"
 	"encoding/xml"
 	"fmt"
@@ -608,4 +609,34 @@ func TestGetParamSignature(t *testing.T) {
 	if actual != expected {
 		t.Errorf("expected %x, got %s", expected, actual)
 	}
+}
+
+func TestAlbumGetInfoContextAndEndpointOverride(t *testing.T) {
+	const customEndpoint = "http://shim.local:9549/2.0/"
+	t.Setenv("GONIC_LASTFM_API_URL", customEndpoint)
+
+	client := lastfm.NewClientCustom(
+		"agent",
+		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+			require.Equal(t, "shim.local:9549", r.Host)
+			require.Equal(t, "/2.0/", r.URL.Path)
+			require.Equal(t, "album.getInfo", r.URL.Query().Get("method"))
+			w.WriteHeader(http.StatusOK)
+			fmt.Fprint(w, `<lfm status="ok"><album><name>Believe</name><tags><tag><name>Euro House</name></tag></tags></album></lfm>`)
+		}),
+		func() (string, string, string, error) {
+			return "apiKey1", "", "", nil
+		},
+	)
+
+	album, err := client.AlbumGetInfoContext(context.Background(), "Cher", "Believe")
+	require.NoError(t, err)
+	require.Equal(t, "Believe", album.Name)
+	require.Len(t, album.Tags.Tag, 1)
+	require.Equal(t, "Euro House", album.Tags.Tag[0].Name)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err = client.AlbumGetInfoContext(ctx, "Cher", "Believe")
+	require.ErrorIs(t, err, context.Canceled)
 }
