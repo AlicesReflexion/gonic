@@ -54,6 +54,12 @@ func (e *APIError) IsTransient() bool {
 	}
 }
 
+// IsAuthError reports whether the Last.fm error code indicates an invalid or
+// suspended API key (10 Invalid API key, 26 Suspended API key).
+func (e *APIError) IsAuthError() bool {
+	return e.Code == 10 || e.Code == 26
+}
+
 // SettingsFunc returns the api credentials and the optional language for localized info.
 type SettingsFunc func() (apiKey, secret, language string, err error)
 
@@ -421,6 +427,10 @@ func (c *Client) makeRequestContext(ctx context.Context, method string, params u
 		return LastFM{}, fmt.Errorf("get: %w", err)
 	}
 	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= http.StatusInternalServerError {
+		return LastFM{}, fmt.Errorf("unexpected status %d", resp.StatusCode)
+	}
 
 	var lastfm LastFM
 	if err := xml.NewDecoder(resp.Body).Decode(&lastfm); err != nil {

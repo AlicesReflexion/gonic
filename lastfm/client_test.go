@@ -674,13 +674,15 @@ func TestAPIErrorClassificationAndIsConfigured(t *testing.T) {
 	for _, tc := range []struct {
 		code      uint
 		transient bool
+		auth      bool
 	}{
-		{code: 6, transient: false},
-		{code: 10, transient: false},
-		{code: 8, transient: true},
-		{code: 11, transient: true},
-		{code: 16, transient: true},
-		{code: 29, transient: true},
+		{code: 6, transient: false, auth: false},
+		{code: 10, transient: false, auth: true},
+		{code: 26, transient: false, auth: true},
+		{code: 8, transient: true, auth: false},
+		{code: 11, transient: true, auth: false},
+		{code: 16, transient: true, auth: false},
+		{code: 29, transient: true, auth: false},
 	} {
 		client := lastfm.NewClientCustom(
 			"agent",
@@ -696,5 +698,21 @@ func TestAPIErrorClassificationAndIsConfigured(t *testing.T) {
 		require.ErrorAs(t, err, &apiErr)
 		require.Equal(t, tc.code, apiErr.Code)
 		require.Equal(t, tc.transient, apiErr.IsTransient())
+		require.Equal(t, tc.auth, apiErr.IsAuthError())
+	}
+
+	// HTTP 429 and 5xx must fail even if the response body contains valid Last.fm XML.
+	for _, status := range []int{http.StatusTooManyRequests, http.StatusServiceUnavailable} {
+		client := lastfm.NewClientCustom(
+			"agent",
+			mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(status)
+				fmt.Fprint(w, `<lfm status="ok"><album><name>Believe</name><tags></tags></album></lfm>`)
+			}),
+			func() (string, string, string, error) { return "apiKey1", "", "", nil },
+		)
+		_, err := client.AlbumGetInfoContext(context.Background(), "Cher", "Believe")
+		require.Error(t, err)
+		require.NotErrorIs(t, err, lastfm.ErrLastFM)
 	}
 }
