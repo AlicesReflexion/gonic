@@ -134,7 +134,8 @@ func (c *Controller) ServeGetAlbum(r *http.Request) *spec.Response {
 
 	sub := spec.NewResponse()
 	sub.Album = spec.NewAlbumByTags(album, album.Credits)
-	if c.lastFMClient != nil && c.albumInfoCache != nil {
+	if c.lastFMClient != nil && c.lastFMClient.IsConfigured() && c.albumInfoCache != nil &&
+		album.TagAlbumArtist != "" && album.TagTitle != "" {
 		info, err := c.albumInfoCache.GetCachedAndRefresh(r.Context(), album.ID)
 		if err != nil {
 			log.Printf("error getting cached album info for %q: %v", album.TagTitle, err)
@@ -472,7 +473,9 @@ func (c *Controller) ServeGetAlbumInfoTwo(r *http.Request) *spec.Response {
 	}
 
 	sub := spec.NewResponse()
-	sub.AlbumInfo = &spec.AlbumInfo{}
+	sub.AlbumInfo = &spec.AlbumInfo{
+		MusicBrainzID: album.TagBrainzID, // prefer db musicbrainz ID over lastfm's
+	}
 
 	info, err := c.albumInfoCache.GetOrLookup(r.Context(), album.ID)
 	if err != nil {
@@ -481,12 +484,10 @@ func (c *Controller) ServeGetAlbumInfoTwo(r *http.Request) *spec.Response {
 	}
 
 	sub.AlbumInfo.Notes = albuminfocache.Notes(info)
-	sub.AlbumInfo.MusicBrainzID = info.MusicBrainzID
-	sub.AlbumInfo.LastFMURL = info.LastFMURL
-
-	if album.TagBrainzID != "" {
-		sub.AlbumInfo.MusicBrainzID = album.TagBrainzID // prefer db musicbrainz ID over lastfm's
+	if sub.AlbumInfo.MusicBrainzID == "" {
+		sub.AlbumInfo.MusicBrainzID = info.MusicBrainzID
 	}
+	sub.AlbumInfo.LastFMURL = info.LastFMURL
 
 	return sub
 }

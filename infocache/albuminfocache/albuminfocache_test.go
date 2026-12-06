@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"go.senan.xyz/gonic/lastfm"
 	"go.senan.xyz/gonic/lastfm/mockclient"
 	"go.senan.xyz/gonic/mockfs"
+	"go.senan.xyz/gonic/musicbrainz"
 )
 
 func firstAlbum(t *testing.T, m *mockfs.MockFS) db.Album {
@@ -22,6 +24,15 @@ func firstAlbum(t *testing.T, m *mockfs.MockFS) db.Album {
 	require.NoError(t, m.DB().Where("tag_title != '' AND tag_album_artist != ''").First(&album).Error)
 	require.Greater(t, album.ID, 0)
 	return album
+}
+
+func newGate(t *testing.T) (<-chan struct{}, func()) {
+	t.Helper()
+	ch := make(chan struct{})
+	var once sync.Once
+	open := func() { once.Do(func() { close(ch) }) }
+	t.Cleanup(open)
+	return ch, open
 }
 
 func startWorker(t *testing.T, cache *AlbumInfoCache) (context.CancelFunc, <-chan error) {
@@ -62,14 +73,18 @@ func TestGetCachedAndRefreshStaleServesImmediatelyAndRefreshes(t *testing.T) {
 	require.NoError(t, m.DB().Model(&db.AlbumInfo{}).Where("id=?", album.ID).UpdateColumn("updated_at", staleAt).Error)
 
 	started := make(chan struct{}, 4)
-	release := make(chan struct{})
+	release, openRelease := newGate(t)
 	var calls atomic.Int32
 	client := lastfm.NewClientCustom(
 		"agent",
 		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
 			calls.Add(1)
 			started <- struct{}{}
-			<-release
+			select {
+			case <-release:
+			case <-r.Context().Done():
+				return
+			}
 			w.WriteHeader(http.StatusOK)
 			fmt.Fprint(w, `<lfm status="ok"><album><tags><tag><name>Euro House</name></tag><tag><name>Synth-pop</name></tag></tags><wiki><content>fresh-notes</content></wiki></album></lfm>`)
 		}),
@@ -93,7 +108,7 @@ func TestGetCachedAndRefreshStaleServesImmediatelyAndRefreshes(t *testing.T) {
 	require.NotNil(t, info2)
 	require.Equal(t, []string{"old-genre"}, info2.GetLastFMGenres())
 
-	close(release)
+	openRelease()
 
 	// Once background refresh completes, subsequent reads see fresh genres without extra upstream calls.
 	require.Eventually(t, func() bool {
@@ -112,13 +127,17 @@ func TestGetCachedAndRefreshColdMissReturnsNilAndPopulates(t *testing.T) {
 	m.ScanAndClean()
 	album := firstAlbum(t, m)
 
-	release := make(chan struct{})
+	release, openRelease := newGate(t)
 	var calls atomic.Int32
 	client := lastfm.NewClientCustom(
 		"agent",
 		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
 			calls.Add(1)
-			<-release
+			select {
+			case <-release:
+			case <-r.Context().Done():
+				return
+			}
 			w.WriteHeader(http.StatusOK)
 			fmt.Fprint(w, `<lfm status="ok"><album><tags><tag><name>Ambient</name></tag></tags><wiki><content>cold-notes</content></wiki></album></lfm>`)
 		}),
@@ -133,7 +152,7 @@ func TestGetCachedAndRefreshColdMissReturnsNilAndPopulates(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, info)
 
-	close(release)
+	openRelease()
 
 	require.Eventually(t, func() bool {
 		got, err := cache.GetCachedAndRefresh(context.Background(), album.ID)
@@ -223,7 +242,117 @@ func TestGetCachedAndRefreshTransientFailureBacksOffAndPreservesStale(t *testing
 	require.Equal(t, int32(2), calls.Load())
 }
 
-func TestGetOrLookupCoalescesWithAsyncRefreshAndFallsBackToStale(t *testing.T) {
+func TestLookupErrorClassificationMBPreservationAndEmptyTags(t *testing.T) {
+	t.Parallel()
+
+	m := mockfs.New(t)
+	m.AddItems()
+	m.ScanAndClean()
+
+	var albums []db.Album
+	require.NoError(t, m.DB().Where("tag_title != '' AND tag_album_artist != ''").Order("id").Find(&albums).Error)
+	require.GreaterOrEqual(t, len(albums), 4)
+
+	// 1) Transient Last.fm XML error (code 29 rate limit) does not save/bump UpdatedAt.
+	rateLimitClient := lastfm.NewClientCustom(
+		"agent",
+		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			fmt.Fprint(w, `<lfm status="failed"><error code="29">Rate limit exceeded</error></lfm>`)
+		}),
+		func() (string, string, string, error) { return "key", "secret", "", nil },
+	)
+	cache1 := New(m.DB(), rateLimitClient, nil)
+	_, err := cache1.Lookup(context.Background(), &albums[0])
+	require.Error(t, err)
+	_, getErr := cache1.Get(context.Background(), albums[0].ID)
+	require.Error(t, getErr)
+
+	// 2) Transient Last.fm HTTP 500 WITH a successful MusicBrainz release persists MB
+	// disambiguation without advancing UpdatedAt to fresh, and GetOrLookup still degrades to it.
+	const mbid = "11111111-1111-1111-1111-111111111111"
+	albums[1].TagBrainzID = mbid
+	require.NoError(t, m.DB().Save(&albums[1]).Error)
+	staleAt := time.Now().Add(-keepFor - time.Hour).UTC().Truncate(time.Second)
+	require.NoError(t, m.DB().Save(&db.AlbumInfo{
+		ID:           albums[1].ID,
+		LastFMGenres: "PreservedGenre",
+	}).Error)
+	require.NoError(t, m.DB().Model(&db.AlbumInfo{}).Where("id=?", albums[1].ID).UpdateColumn("updated_at", staleAt).Error)
+
+	mbSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"id":"11111111-1111-1111-1111-111111111111","disambiguation":"deluxe edition"}`)
+	}))
+	t.Cleanup(mbSrv.Close)
+	mbClient := musicbrainz.NewClient("agent")
+	mbClient.BaseURL = mbSrv.URL + "/"
+	mbClient.HTTPClient = mbSrv.Client()
+
+	failClient := lastfm.NewClientCustom(
+		"agent",
+		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+		}),
+		func() (string, string, string, error) { return "key", "secret", "", nil },
+	)
+	cache2 := New(m.DB(), failClient, mbClient)
+	_, err = cache2.Lookup(context.Background(), &albums[1])
+	require.Error(t, err)
+
+	stored, err := cache2.Get(context.Background(), albums[1].ID)
+	require.NoError(t, err)
+	require.Equal(t, "PreservedGenre", stored.LastFMGenres)
+	require.Equal(t, "deluxe edition", stored.MusicBrainzDisambiguation)
+	require.True(t, time.Since(stored.UpdatedAt) > keepFor)
+
+	// GetOrLookup degrades gracefully to the stored row on transient upstream failure.
+	fallback, err := cache2.GetOrLookup(context.Background(), albums[1].ID)
+	require.NoError(t, err)
+	require.Equal(t, "PreservedGenre", fallback.LastFMGenres)
+	require.Equal(t, "deluxe edition", fallback.MusicBrainzDisambiguation)
+
+	// 3) Permanent Last.fm XML error (code 6 "Album not found") negative-caches for 30 days.
+	notFoundClient := lastfm.NewClientCustom(
+		"agent",
+		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			fmt.Fprint(w, `<lfm status="failed"><error code="6">Album not found</error></lfm>`)
+		}),
+		func() (string, string, string, error) { return "key", "secret", "", nil },
+	)
+	cache3 := New(m.DB(), notFoundClient, nil)
+	neg, err := cache3.Lookup(context.Background(), &albums[2])
+	require.NoError(t, err)
+	require.Equal(t, albums[2].ID, neg.ID)
+	require.True(t, time.Since(neg.UpdatedAt) < time.Minute)
+
+	// 4) Unconfigured Last.fm (ErrNotConfigured) saves row without error so it negative-caches cleanly.
+	unconfiguredClient := lastfm.NewClient("agent", func() (string, string, string, error) {
+		return "", "", "", lastfm.ErrNotConfigured
+	})
+	cache4 := New(m.DB(), unconfiguredClient, nil)
+	unconf, err := cache4.Lookup(context.Background(), &albums[3])
+	require.NoError(t, err)
+	require.Equal(t, albums[3].ID, unconf.ID)
+
+	// 5) Successful empty tag list clears previously cached LastFMGenres.
+	emptyTagsClient := lastfm.NewClientCustom(
+		"agent",
+		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			fmt.Fprint(w, `<lfm status="ok"><album><tags></tags></album></lfm>`)
+		}),
+		func() (string, string, string, error) { return "key", "secret", "", nil },
+	)
+	cache5 := New(m.DB(), emptyTagsClient, nil)
+	cleared, err := cache5.Lookup(context.Background(), &albums[1])
+	require.NoError(t, err)
+	require.Empty(t, cleared.LastFMGenres)
+	require.True(t, time.Since(cleared.UpdatedAt) < time.Minute)
+}
+
+func TestGetOrLookupCoalescesWithAsyncRefresh(t *testing.T) {
 	t.Parallel()
 
 	m := mockfs.New(t)
@@ -232,14 +361,18 @@ func TestGetOrLookupCoalescesWithAsyncRefreshAndFallsBackToStale(t *testing.T) {
 	album := firstAlbum(t, m)
 
 	started := make(chan struct{}, 2)
-	release := make(chan struct{})
+	release, openRelease := newGate(t)
 	var calls atomic.Int32
 	client := lastfm.NewClientCustom(
 		"agent",
 		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
 			calls.Add(1)
 			started <- struct{}{}
-			<-release
+			select {
+			case <-release:
+			case <-r.Context().Done():
+				return
+			}
 			w.WriteHeader(http.StatusOK)
 			fmt.Fprint(w, `<lfm status="ok"><album><tags><tag><name>Coalesced</name></tag></tags></album></lfm>`)
 		}),
@@ -256,22 +389,55 @@ func TestGetOrLookupCoalescesWithAsyncRefreshAndFallsBackToStale(t *testing.T) {
 	<-started
 
 	// Concurrent GetOrLookup joins the in-flight singleflight lookup rather than sending a second request.
-	lookupRes := make(chan *db.AlbumInfo, 1)
-	lookupErr := make(chan error, 1)
+	lookupDone := make(chan struct{})
+	var got *db.AlbumInfo
+	var lookupErr error
 	go func() {
-		got, err := cache.GetOrLookup(context.Background(), album.ID)
-		lookupRes <- got
-		lookupErr <- err
+		defer close(lookupDone)
+		got, lookupErr = cache.GetOrLookup(context.Background(), album.ID)
 	}()
 
-	time.Sleep(25 * time.Millisecond)
-	close(release)
+	// GetOrLookup must remain blocked on the shared flight until release is opened.
+	select {
+	case <-lookupDone:
+		t.Fatal("GetOrLookup returned before shared in-flight lookup completed")
+	default:
+	}
 
-	require.NoError(t, <-lookupErr)
-	got := <-lookupRes
+	openRelease()
+	<-lookupDone
+
+	require.NoError(t, lookupErr)
 	require.NotNil(t, got)
 	require.Equal(t, "Coalesced", got.LastFMGenres)
 	require.Equal(t, int32(1), calls.Load())
+}
+
+func TestQueueFullAndBackoffEviction(t *testing.T) {
+	t.Parallel()
+
+	m := mockfs.New(t)
+	cache := New(m.DB(), nil, nil)
+
+	// Enqueue up to asyncQueueSize without starting worker; overflow drops without blocking.
+	for i := 1; i <= asyncQueueSize; i++ {
+		require.True(t, cache.enqueueRefresh(i))
+	}
+	require.False(t, cache.enqueueRefresh(asyncQueueSize+1))
+
+	// Backoff map stays bounded at maxBackoffEntries, pruning expired entries first then oldest.
+	base := time.Now()
+	cache.mu.Lock()
+	for i := 0; i < maxBackoffEntries; i++ {
+		cache.failedUntil[i] = base.Add(time.Duration(i+1) * time.Second)
+	}
+	cache.recordFailureLocked(999999, base)
+	require.Equal(t, maxBackoffEntries, len(cache.failedUntil))
+	_, oldestStillPresent := cache.failedUntil[0]
+	require.False(t, oldestStillPresent)
+	_, addedPresent := cache.failedUntil[999999]
+	require.True(t, addedPresent)
+	cache.mu.Unlock()
 }
 
 func TestRunShutdownCancelsInFlightLookupWithoutWritingPartialRow(t *testing.T) {

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -14,6 +16,7 @@ import (
 	"go.senan.xyz/gonic/infocache/albuminfocache"
 	"go.senan.xyz/gonic/lastfm"
 	"go.senan.xyz/gonic/lastfm/mockclient"
+	"go.senan.xyz/gonic/server/ctrlsubsonic/spec"
 )
 
 func TestGetArtists(t *testing.T) {
@@ -159,11 +162,19 @@ func TestGetAlbumAsyncLastFMGenres(t *testing.T) {
 
 	started := make(chan struct{}, 4)
 	release := make(chan struct{})
+	var closeOnce sync.Once
+	openRelease := func() { closeOnce.Do(func() { close(release) }) }
+	t.Cleanup(openRelease)
+
 	client := lastfm.NewClientCustom(
 		"agent",
 		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
 			started <- struct{}{}
-			<-release
+			select {
+			case <-release:
+			case <-r.Context().Done():
+				return
+			}
 			w.WriteHeader(http.StatusOK)
 			fmt.Fprint(w, `<lfm status="ok"><album><tags><tag><name>Euro House</name></tag><tag><name>rock</name></tag></tags></album></lfm>`)
 		}),
@@ -224,7 +235,7 @@ func TestGetAlbumAsyncLastFMGenres(t *testing.T) {
 	require.NotContains(t, coldGenres, "Euro House")
 
 	// Unblock upstream so async refreshes finish.
-	close(release)
+	openRelease()
 
 	require.Eventually(t, func() bool {
 		g, gs := parseGenres(f.query(t, f.contr.ServeGetAlbum, f.admin, url.Values{"id": {f.albumAA.SID().String()}}))
@@ -235,4 +246,69 @@ func TestGetAlbumAsyncLastFMGenres(t *testing.T) {
 		g, _ := parseGenres(f.query(t, f.contr.ServeGetAlbum, f.admin, url.Values{"id": {f.albumAB.SID().String()}}))
 		return g == "Euro House"
 	}, 2*time.Second, 15*time.Millisecond)
+}
+
+func TestMergeAlbumGenres(t *testing.T) {
+	t.Parallel()
+
+	// Blank/whitespace-only extra tags leave album genres untouched without panicking.
+	alb := &spec.Album{
+		Genre:  "Rock",
+		Genres: []*spec.GenreRef{{Name: "Rock"}, nil, {Name: "Pop"}},
+	}
+	mergeAlbumGenres(alb, []string{"", "   "})
+	require.Equal(t, "Rock", alb.Genre)
+	require.Len(t, alb.Genres, 3)
+
+	// Deduplicates case-insensitively, skips nils, puts Last.fm tags first and preserves local genres.
+	mergeAlbumGenres(alb, []string{" Synth-pop ", "synth-pop", "rock", ""})
+	require.Equal(t, "Synth-pop", alb.Genre)
+	require.Equal(t, []*spec.GenreRef{{Name: "Synth-pop"}, {Name: "rock"}, {Name: "Pop"}}, alb.Genres)
+}
+
+func TestGetAlbumSkipsUnconfiguredLastFMAndAlbumInfoKeepsLocalMBID(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+
+	// 1) Unconfigured Last.fm client skips GetCachedAndRefresh completely.
+	var unconfCalls atomic.Int32
+	unconfClient := lastfm.NewClientCustom(
+		"agent",
+		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+			unconfCalls.Add(1)
+			w.WriteHeader(http.StatusInternalServerError)
+		}),
+		func() (string, string, string, error) { return "", "", "", lastfm.ErrNotConfigured },
+	)
+	f.contr.lastFMClient = unconfClient
+	f.contr.albumInfoCache = albuminfocache.New(f.contr.dbc, unconfClient, nil)
+	_ = f.query(t, f.contr.ServeGetAlbum, f.admin, url.Values{"id": {f.albumAB.SID().String()}})
+	require.Equal(t, int32(0), unconfCalls.Load())
+
+	// 2) ServeGetAlbumInfoTwo preserves local TagBrainzID even when GetOrLookup fails.
+	const localMBID = "22222222-2222-2222-2222-222222222222"
+	f.albumAB.TagBrainzID = localMBID
+	require.NoError(t, f.contr.dbc.Save(&f.albumAB).Error)
+
+	failClient := lastfm.NewClientCustom(
+		"agent",
+		mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+		}),
+		func() (string, string, string, error) { return "key", "secret", "", nil },
+	)
+	f.contr.lastFMClient = failClient
+	f.contr.albumInfoCache = albuminfocache.New(f.contr.dbc, failClient, nil)
+
+	raw := f.query(t, f.contr.ServeGetAlbumInfoTwo, f.admin, url.Values{"id": {f.albumAB.SID().String()}})
+	var resp struct {
+		SubsonicResponse struct {
+			AlbumInfo struct {
+				MusicBrainzID string `json:"musicBrainzId"`
+			} `json:"albumInfo"`
+		} `json:"subsonic-response"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(raw), &resp))
+	require.Equal(t, localMBID, resp.SubsonicResponse.AlbumInfo.MusicBrainzID)
 }

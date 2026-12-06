@@ -77,6 +77,9 @@ func TestMigrateAddAlbumInfoLastFMGenres(t *testing.T) {
 	testDB, err := NewMock(deps.DBDriverOptions())
 	require.NoError(t, err)
 
+	require.NoError(t, testDB.Save(&Album{ID: 1, LeftPath: "a", RightPath: "b", RootDir: "/"}).Error)
+	require.NoError(t, testDB.Save(&Album{ID: 2, LeftPath: "a", RightPath: "c", RootDir: "/"}).Error)
+
 	freshAt := time.Now().UTC().Truncate(time.Second)
 	require.NoError(t, testDB.Save(&AlbumInfo{
 		ID:          1,

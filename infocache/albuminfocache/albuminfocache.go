@@ -218,9 +218,7 @@ func (a *AlbumInfoCache) refreshOne(ctx context.Context, albumID int) {
 		return
 	}
 
-	lookupCtx, cancel := context.WithTimeout(ctx, asyncLookupTimeout)
-	defer cancel()
-	if _, err := a.lookupShared(lookupCtx, &album); err != nil {
+	if _, err := a.lookupShared(ctx, &album); err != nil {
 		if ctx.Err() == nil {
 			log.Printf("error refreshing album info for %q: %v", album.TagTitle, err)
 			failed = true
@@ -240,6 +238,12 @@ func (a *AlbumInfoCache) lookupShared(ctx context.Context, album *db.Album) (*db
 
 	key := strconv.Itoa(album.ID)
 	ch := a.sf.DoChan(key, func() (any, error) {
+		var current db.AlbumInfo
+		if err := a.db.Find(&current, "id=?", album.ID).Error; err == nil &&
+			current.ID != 0 && a.now().Sub(current.UpdatedAt) <= keepFor {
+			return &current, nil
+		}
+
 		if !useWorkerCtx {
 			return a.Lookup(ctx, album)
 		}
@@ -288,8 +292,14 @@ func (a *AlbumInfoCache) GetOrLookup(ctx context.Context, albumID int) (*db.Albu
 	if albumInfo.ID == 0 || a.now().Sub(albumInfo.UpdatedAt) > keepFor {
 		refreshed, err := a.lookupShared(ctx, &album)
 		if err != nil {
-			if albumInfo.ID != 0 && ctx.Err() == nil {
-				return &albumInfo, nil
+			if ctx.Err() == nil {
+				var latest db.AlbumInfo
+				if dbErr := a.db.Find(&latest, "id=?", albumID).Error; dbErr == nil && latest.ID != 0 {
+					return &latest, nil
+				}
+				if albumInfo.ID != 0 {
+					return &albumInfo, nil
+				}
 			}
 			return nil, err
 		}
@@ -307,11 +317,23 @@ func (a *AlbumInfoCache) Get(ctx context.Context, albumID int) (*db.AlbumInfo, e
 	return &albumInfo, nil
 }
 
+func isTransientLastFMError(err error) bool {
+	if err == nil || errors.Is(err, lastfm.ErrNotConfigured) {
+		return false
+	}
+	var apiErr *lastfm.APIError
+	if errors.As(err, &apiErr) {
+		return apiErr.IsTransient()
+	}
+	return true
+}
+
 func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.AlbumInfo, error) {
 	var albumInfo db.AlbumInfo
 	if err := a.db.Find(&albumInfo, "id=?", album.ID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, fmt.Errorf("find album info: %w", err)
 	}
+	prevUpdatedAt := albumInfo.UpdatedAt
 	albumInfo.ID = album.ID
 
 	// lastfm is best-effort. without an api key these calls fail, but we can still resolve
@@ -321,19 +343,19 @@ func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.Album
 	var lastfmErr error
 	if a.lastfmClient != nil {
 		info, lastfmErr = a.lastfmClient.AlbumGetInfoContext(ctx, album.TagAlbumArtist, album.TagTitle)
-		if lastfmErr != nil {
+		if lastfmErr != nil && !errors.Is(lastfmErr, lastfm.ErrNotConfigured) {
 			log.Printf("error getting lastfm album info for %q: %v", album.TagTitle, lastfmErr)
 			// non-fatal
 		}
 	}
 
-	var names []string
-	for _, tag := range info.Tags.Tag {
-		if name := strings.TrimSpace(tag.Name); name != "" {
-			names = append(names, name)
+	if a.lastfmClient != nil && lastfmErr == nil {
+		var names []string
+		for _, tag := range info.Tags.Tag {
+			if name := strings.TrimSpace(tag.Name); name != "" {
+				names = append(names, name)
+			}
 		}
-	}
-	if len(names) > 0 {
 		albumInfo.SetLastFMGenres(names)
 	}
 	if info.Wiki.Content != "" {
@@ -365,7 +387,22 @@ func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.Album
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if a.lastfmClient != nil && lastfmErr != nil && !errors.Is(lastfmErr, lastfm.ErrLastFM) && release == nil {
+	if a.lastfmClient != nil && isTransientLastFMError(lastfmErr) {
+		// Persist any newly resolved MusicBrainz facts without advancing UpdatedAt,
+		// so transient Last.fm outages still retry after the short backoff instead of 30d.
+		if release != nil {
+			if err := a.db.Transaction(func(tx *db.DB) error {
+				if err := tx.Save(&albumInfo).Error; err != nil {
+					return fmt.Errorf("save musicbrainz info: %w", err)
+				}
+				if err := tx.Model(&albumInfo).UpdateColumn("updated_at", prevUpdatedAt).Error; err != nil {
+					return fmt.Errorf("preserve stale updated_at: %w", err)
+				}
+				return nil
+			}); err != nil {
+				return nil, err
+			}
+		}
 		return nil, fmt.Errorf("fetch album info: %w", lastfmErr)
 	}
 
