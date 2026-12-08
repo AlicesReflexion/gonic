@@ -16,7 +16,7 @@ type Reader struct{}
 
 func (Reader) CanRead(absPath string) bool {
 	switch ext := strings.ToLower(filepath.Ext(absPath)); ext {
-	case ".mp3", ".flac", ".aac", ".m4a", ".m4b", ".ogg", ".opus", ".wma", ".wav", ".wv", ".ape":
+	case ".mp3", ".flac", ".aac", ".m4a", ".m4b", ".ogg", ".opus", ".wma", ".wav", ".wv", ".ape", ".dsf", ".dff":
 		return true
 	}
 	return false
@@ -74,6 +74,8 @@ func normContainer(format string) string {
 		return "mp3"
 	case "wavpack":
 		return "wv"
+	case "dsdiff":
+		return "dff"
 	default:
 		return format
 	}

@@ -338,7 +338,19 @@ func (t *Track) AudioFilename() string {
 }
 
 func (t *Track) MIME() string {
-	return mime.TypeByExtension(filepath.Ext(t.Filename))
+	return audioMIME(t.Filename)
+}
+
+// audioMIME covers what go's builtin table and most systems' mime.types lack
+func audioMIME(filename string) string {
+	switch ext := strings.ToLower(filepath.Ext(filename)); ext {
+	case ".dsf":
+		return "audio/x-dsf"
+	case ".dff":
+		return "audio/x-dff"
+	default:
+		return mime.TypeByExtension(ext)
+	}
 }
 
 func (t *Track) AbsPath() string {

@@ -18,7 +18,7 @@ type Reader struct{}
 
 func (Reader) CanRead(absPath string) bool {
 	switch ext := strings.ToLower(filepath.Ext(absPath)); ext {
-	case ".3ga", ".3gp", ".669", ".aa3", ".aac", ".aif", ".aiff", ".aifc", ".ape", ".caf", ".dsf", ".f4a", ".f4b", ".flac", ".it", ".m4a", ".m4b", ".m4r", ".mka", ".mkv", ".mod", ".mov", ".mp1", ".mp2", ".mp3", ".mp4", ".mpc", ".mpp", ".oga", ".ogg", ".oma", ".opus", ".ra", ".rf64", ".rm", ".s3m", ".sph", ".spx", ".stm", ".tak", ".tta", ".wav", ".webm", ".w64", ".wma", ".wv", ".asf":
+	case ".3ga", ".3gp", ".669", ".aa3", ".aac", ".aif", ".aiff", ".aifc", ".ape", ".caf", ".dff", ".dsf", ".f4a", ".f4b", ".flac", ".it", ".m4a", ".m4b", ".m4r", ".mka", ".mkv", ".mod", ".mov", ".mp1", ".mp2", ".mp3", ".mp4", ".mpc", ".mpp", ".oga", ".ogg", ".oma", ".opus", ".ra", ".rf64", ".rm", ".s3m", ".sph", ".spx", ".stm", ".tak", ".tta", ".wav", ".webm", ".w64", ".wma", ".wv", ".asf":
 		return true
 	}
 	return false
@@ -94,10 +94,13 @@ func (Reader) Read(absPath string) (tags.Properties, tags.Tags, error) {
 }
 
 // normContainer picks a name from ffprobe's demuxer, which can list several. the mov demuxer reads every
-// iso media file, and m4a audio is mp4
+// iso media file, and m4a audio is mp4. dsdiff is named after its extension so both readers agree
 func normContainer(formatName string) string {
-	if formatName == "mov,mp4,m4a,3gp,3g2,mj2" {
+	switch formatName {
+	case "mov,mp4,m4a,3gp,3g2,mj2":
 		return "mp4"
+	case "iff": // ffmpeg reads dsdiff with its generic iff demuxer
+		return "dff"
 	}
 	name, _, _ := strings.Cut(formatName, ",")
 	return name
