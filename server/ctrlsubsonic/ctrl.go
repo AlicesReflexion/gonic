@@ -1,6 +1,7 @@
 package ctrlsubsonic
 
 import (
+	"compress/gzip"
 	"context"
 	"crypto/md5"
 	"crypto/subtle"
@@ -11,6 +12,9 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strconv"
+	"strings"
+	"sync"
 	"time"
 
 	"go.senan.xyz/gonic/cache"
@@ -28,6 +32,7 @@ import (
 	"go.senan.xyz/gonic/server/ctrlsubsonic/spec"
 	"go.senan.xyz/gonic/tags"
 	"go.senan.xyz/gonic/transcode"
+	"golang.org/x/sync/singleflight"
 )
 
 type CtxKey int
@@ -56,6 +61,7 @@ type Controller struct {
 	*http.ServeMux
 
 	dbc             *db.DB
+	userCache       *db.UserCache
 	scanner         *scanner.Scanner
 	scanNonAdmin    bool
 	musicPaths      []MusicPath
@@ -73,13 +79,16 @@ type Controller struct {
 	tagReader       tags.Reader
 
 	resolveProxyPath ProxyPathResolver
+
+	coverRender singleflight.Group // keyed by cover cache path
 }
 
-func New(dbc *db.DB, scannr *scanner.Scanner, scanNonAdmin bool, musicPaths []MusicPath, podcastsPath string, cacheAudioPath string, coverCache *cache.DirCache, jukebox *jukebox.Jukebox, playlistStore *playlist.Store, scrobblers []scrobble.Scrobbler, podcasts *podcast.Podcasts, transcoder transcode.Transcoder, lastFMClient *lastfm.Client, artistInfoCache *artistinfocache.ArtistInfoCache, albumInfoCache *albuminfocache.AlbumInfoCache, tagReader tags.Reader, resolveProxyPath ProxyPathResolver) (*Controller, error) {
+func New(dbc *db.DB, userCache *db.UserCache, scannr *scanner.Scanner, scanNonAdmin bool, musicPaths []MusicPath, podcastsPath string, cacheAudioPath string, coverCache *cache.DirCache, jukebox *jukebox.Jukebox, playlistStore *playlist.Store, scrobblers []scrobble.Scrobbler, podcasts *podcast.Podcasts, transcoder transcode.Transcoder, lastFMClient *lastfm.Client, artistInfoCache *artistinfocache.ArtistInfoCache, albumInfoCache *albuminfocache.AlbumInfoCache, tagReader tags.Reader, resolveProxyPath ProxyPathResolver) (*Controller, error) {
 	c := Controller{
 		ServeMux: http.NewServeMux(),
 
 		dbc:             dbc,
+		userCache:       userCache,
 		scanner:         scannr,
 		scanNonAdmin:    scanNonAdmin,
 		musicPaths:      musicPaths,
@@ -102,7 +111,7 @@ func New(dbc *db.DB, scannr *scanner.Scanner, scanNonAdmin bool, musicPaths []Mu
 	chain := handlerutil.Chain(
 		withParams,
 		withRequiredParams,
-		withUser(dbc),
+		withUser(userCache),
 	)
 	chainRaw := handlerutil.Chain(
 		chain,
@@ -206,7 +215,8 @@ func resp(h handlerSubsonic) http.Handler {
 
 func respRaw(h handlerSubsonicRaw) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if err := writeResp(w, r, h(w, r)); err != nil {
+		// raw handlers may have written already, so never compress what they return
+		if err := writeRespEncoded(w, r, h(w, r), false); err != nil {
 			log.Printf("error writing raw subsonic response: %v\n", err)
 		}
 	})
@@ -236,7 +246,7 @@ func withRequiredParams(next http.Handler) http.Handler {
 	})
 }
 
-func withUser(dbc *db.DB) handlerutil.Middleware {
+func withUser(userCache *db.UserCache) handlerutil.Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			params := r.Context().Value(CtxParams).(params.Params)
@@ -253,7 +263,7 @@ func withUser(dbc *db.DB) handlerutil.Middleware {
 					"please provide `t` and `s`, or just `p`"))
 				return
 			}
-			user, err := dbc.GetUserByName(username)
+			user, err := userCache.GetUserByName(username)
 			if err != nil {
 				_ = writeResp(w, r, spec.NewError(0, "error finding user: %v", err))
 				return
@@ -303,19 +313,21 @@ func checkCredsBasic(password, given string) bool {
 	return subtle.ConstantTimeCompare([]byte(password), []byte(given)) == 1
 }
 
-type errWriter struct {
-	w   io.Writer
-	err error
-}
+// gzipMinSize is the smallest response worth compressing
+const gzipMinSize = 512
 
-func (ew *errWriter) write(buf []byte) {
-	if ew.err != nil {
-		return
-	}
-	_, ew.err = ew.w.Write(buf)
+var gzipWriterPool = sync.Pool{
+	New: func() any {
+		w, _ := gzip.NewWriterLevel(io.Discard, gzip.BestSpeed)
+		return w
+	},
 }
 
 func writeResp(w http.ResponseWriter, r *http.Request, resp *spec.Response) error {
+	return writeRespEncoded(w, r, resp, true)
+}
+
+func writeRespEncoded(w http.ResponseWriter, r *http.Request, resp *spec.Response, allowGzip bool) error {
 	if resp == nil {
 		return nil
 	}
@@ -331,38 +343,85 @@ func writeResp(w http.ResponseWriter, r *http.Request, resp *spec.Response) erro
 
 	params := r.Context().Value(CtxParams).(params.Params)
 
-	ew := &errWriter{w: w}
+	var contentType string
+	var body []byte
 	switch v, _ := params.Get("f"); v {
 	case "json":
-		w.Header().Set("Content-Type", "application/json")
+		contentType = "application/json"
 		data, err := json.Marshal(res)
 		if err != nil {
 			return fmt.Errorf("marshal to json: %w", err)
 		}
-		ew.write(data)
+		body = data
 
 	case "jsonp":
-		w.Header().Set("Content-Type", "application/javascript")
+		contentType = "application/javascript"
 		data, err := json.Marshal(res)
 		if err != nil {
 			return fmt.Errorf("marshal to jsonp: %w", err)
 		}
 		// TODO: error if no callback provided instead of using a default
 		pCall := params.GetOr("callback", "cb")
-		ew.write([]byte(pCall))
-		ew.write([]byte("("))
-		ew.write(data)
-		ew.write([]byte(");"))
+		body = make([]byte, 0, len(pCall)+len(data)+3)
+		body = append(body, pCall...)
+		body = append(body, '(')
+		body = append(body, data...)
+		body = append(body, ");"...)
 
 	default:
-		w.Header().Set("Content-Type", "application/xml")
+		contentType = "application/xml"
 		data, err := xml.MarshalIndent(res, "", "    ")
 		if err != nil {
 			return fmt.Errorf("marshal to xml: %w", err)
 		}
-
-		ew.write(data)
+		body = data
 	}
 
-	return ew.err
+	header := w.Header()
+	header.Set("Content-Type", contentType)
+	if resp.TotalCount != nil {
+		header.Set("X-Total-Count", strconv.Itoa(*resp.TotalCount))
+	}
+
+	if !allowGzip || len(body) < gzipMinSize {
+		_, err := w.Write(body)
+		return err
+	}
+	header.Add("Vary", "Accept-Encoding")
+	if !acceptsGzip(r) {
+		_, err := w.Write(body)
+		return err
+	}
+	header.Set("Content-Encoding", "gzip")
+	header.Del("Content-Length")
+
+	gz := gzipWriterPool.Get().(*gzip.Writer)
+	defer func() {
+		gz.Reset(io.Discard)
+		gzipWriterPool.Put(gz)
+	}()
+	gz.Reset(w)
+	if _, err := gz.Write(body); err != nil {
+		return err
+	}
+	return gz.Close()
+}
+
+// acceptsGzip reports whether the client listed gzip in Accept-Encoding with a non zero q value
+func acceptsGzip(r *http.Request) bool {
+	for _, header := range r.Header.Values("Accept-Encoding") {
+		for part := range strings.SplitSeq(header, ",") {
+			coding, qvalue, _ := strings.Cut(part, ";")
+			if !strings.EqualFold(strings.TrimSpace(coding), "gzip") {
+				continue
+			}
+			q, ok := strings.CutPrefix(strings.TrimSpace(qvalue), "q=")
+			if !ok {
+				return true
+			}
+			f, err := strconv.ParseFloat(q, 64)
+			return err == nil && f > 0
+		}
+	}
+	return false
 }

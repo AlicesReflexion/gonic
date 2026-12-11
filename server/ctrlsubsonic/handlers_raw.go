@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"image"
 	"image/jpeg"
 	"io"
@@ -37,7 +38,10 @@ import (
 //   b) return a non-nil spec.Response
 //  _but not both_
 
-const coverDefaultSize = 600
+const (
+	coverDefaultSize = 600
+	coverMaxSize     = 2048
+)
 
 func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *spec.Response {
 	params := r.Context().Value(CtxParams).(params.Params)
@@ -50,6 +54,7 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 	if size <= 0 {
 		return spec.NewError(0, "invalid size")
 	}
+	size = min(size, coverMaxSize)
 
 	user := r.Context().Value(CtxUser).(*db.User)
 	sourcePath, openCover, err := coverFor(c.dbc, c.artistInfoCache, c.playlistStore, c.tagReader, user.ID, id)
@@ -80,17 +85,54 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 		return spec.NewError(0, "bad cover id %q: %v", id, err)
 	}
 
-	serve := func(p string) {
-		w.Header().Set("Cache-Control", "public, max-age=1209600")
-		http.ServeFile(w, r, p) //nolint:gosec // p is contained to the cover cache dir via fileutil.SafeJoin
+	if info, ok := cachedCoverInfo(cachePath, sourceChanged); ok {
+		touchCachedCover(cachePath, info, time.Now())
+	} else {
+		// concurrent requests for the same uncached cover share one decode, resize, and write
+		v, _, _ := c.coverRender.Do(cachePath, func() (any, error) {
+			if _, ok := cachedCoverInfo(cachePath, sourceChanged); ok {
+				return (*spec.Response)(nil), nil
+			}
+			return renderCover(c.coverCache.Path(), cachePath, id, size, openCover), nil
+		})
+		if errResp := v.(*spec.Response); errResp != nil {
+			return errResp
+		}
 	}
 
-	if isCachedCoverFresh(cachePath, sourceChanged) {
-		_ = os.Chtimes(cachePath, time.Now(), time.Now()) // touch for LRU eviction
-		serve(cachePath)
-		return nil
+	file, err := os.Open(cachePath) //nolint:gosec // cachePath is contained to the cover cache dir via fileutil.SafeJoin
+	if err != nil {
+		return spec.NewError(0, "opening cached cover %q: %v", id, err)
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return spec.NewError(0, "stat cached cover %q: %v", id, err)
 	}
 
+	w.Header().Set("Cache-Control", "public, max-age=1209600")
+	w.Header().Set("ETag", coverETag(id, size, sourceChanged, info.Size()))
+	// last modified is the source's, not the cache file's, so LRU touches don't change it.
+	// a zero sourceChanged omits the header and leaves revalidation to the etag
+	http.ServeContent(w, r, filepath.Base(cachePath), sourceChanged, file)
+	return nil
+}
+
+// coverTouchInterval is how stale a cached cover's mtime may get before a hit refreshes it
+const coverTouchInterval = 10 * time.Minute
+
+// touchCachedCover bumps the mtime of a cache hit for LRU eviction, at most once per
+// coverTouchInterval to save disk writes. cover responses' validators never depend on the
+// cache file's mtime, so a touch can't break conditional requests
+func touchCachedCover(cachePath string, info os.FileInfo, now time.Time) {
+	if now.Sub(info.ModTime()) > coverTouchInterval {
+		_ = os.Chtimes(cachePath, now, now)
+	}
+}
+
+// renderCover decodes the cover, shrinks it to fit size, and atomically writes it to cachePath.
+// it returns a non-nil response on error.
+func renderCover(cacheDir, cachePath string, id specid.ID, size int, openCover func() (io.ReadCloser, error)) *spec.Response {
 	reader, err := openCover()
 	if err != nil {
 		return spec.NewError(70, "couldn't find cover %q: %v", id, err)
@@ -102,46 +144,57 @@ func (c *Controller) ServeGetCoverArt(w http.ResponseWriter, r *http.Request) *s
 		return spec.NewError(0, "decode for cover %q: %v", id, err)
 	}
 
-	// don't upscale
-	minSize := min(size, max(img.Bounds().Dx(), img.Bounds().Dy()))
-
-	if minSize != size {
-		cachePath, err = fileutil.SafeJoin(c.coverCache.Path(), fmt.Sprintf("%s-%d%s", id, minSize, coverCacheExt))
-		if err != nil {
-			return spec.NewError(0, "bad cover id %q: %v", id, err)
-		}
-		// we down sized, check cache again
-		if isCachedCoverFresh(cachePath, sourceChanged) {
-			_ = os.Chtimes(cachePath, time.Now(), time.Now()) // touch for LRU eviction
-			serve(cachePath)
-			return nil
-		}
+	// don't upscale. a smaller source is still cached under the requested size, so later
+	// requests for that size hit the cache instead of decoding the source again
+	if size < max(img.Bounds().Dx(), img.Bounds().Dy()) {
+		img = imageutil.Fit(img, size)
 	}
 
-	resized := imageutil.Fit(img, minSize)
-
-	file, err := os.Create(cachePath) //nolint:gosec // cachePath is contained to the cover cache dir via fileutil.SafeJoin
-	if err != nil {
+	if err := writeCoverAtomic(cacheDir, cachePath, img); err != nil {
 		return spec.NewError(0, "saving cover %q: %v", id, err)
 	}
-	if err := errors.Join(coverCacheEncode(file, resized), file.Close()); err != nil {
-		return spec.NewError(0, "saving cover %q: %v", id, err)
-	}
-
-	serve(cachePath)
 	return nil
+}
+
+// writeCoverAtomic encodes img to a temp file in cacheDir then renames it to cachePath, so
+// readers never see a partially written cover
+func writeCoverAtomic(cacheDir, cachePath string, img image.Image) error {
+	tmp, err := os.CreateTemp(cacheDir, ".cover-*.tmp")
+	if err != nil {
+		return fmt.Errorf("create temp file: %w", err)
+	}
+	if err := errors.Join(coverCacheEncode(tmp, img), tmp.Close()); err != nil {
+		_ = os.Remove(tmp.Name())
+		return fmt.Errorf("write temp file: %w", err)
+	}
+	if err := os.Rename(tmp.Name(), cachePath); err != nil {
+		_ = os.Remove(tmp.Name())
+		return fmt.Errorf("rename temp file: %w", err)
+	}
+	return nil
+}
+
+// coverETag is a strong validator for a cached cover. it changes when the source changes, and
+// when the cached file is re-rendered with a different encoding
+func coverETag(id specid.ID, size int, sourceChanged time.Time, cachedSize int64) string {
+	h := fnv.New64a()
+	fmt.Fprintf(h, "%s:%d:%d:%d", id, size, sourceChanged.UnixNano(), cachedSize)
+	return fmt.Sprintf(`"%016x"`, h.Sum64())
 }
 
 const coverCacheExt = ".jpeg"
 
 // must match coverCacheExt
 func coverCacheEncode(w io.Writer, img image.Image) error {
-	return jpeg.Encode(w, img, &jpeg.Options{Quality: 95})
+	return jpeg.Encode(w, img, &jpeg.Options{Quality: 82})
 }
 
-func isCachedCoverFresh(cachePath string, sourceChanged time.Time) bool {
+func cachedCoverInfo(cachePath string, sourceChanged time.Time) (os.FileInfo, bool) {
 	info, err := os.Stat(cachePath) //nolint:gosec // cachePath is contained to the cover cache dir via fileutil.SafeJoin
-	return err == nil && !info.ModTime().Before(sourceChanged)
+	if err != nil || info.ModTime().Before(sourceChanged) {
+		return nil, false
+	}
+	return info, true
 }
 
 var (

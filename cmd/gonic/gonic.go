@@ -277,12 +277,14 @@ func main() {
 		return url.String()
 	}
 
-	ctrlAdmin, err := ctrladmin.New(dbc, sessDB, scannr, podcast, lastfmClient, resolveProxyPath)
+	userCache := db.NewUserCache(dbc, 30*time.Second)
+
+	ctrlAdmin, err := ctrladmin.New(dbc, userCache, sessDB, scannr, podcast, lastfmClient, resolveProxyPath)
 	if err != nil {
 		log.Panicf("error creating admin controller: %v\n", err)
 	}
 	coverCache := cache.New(cacheDirCovers, *confCoverCacheSize)
-	ctrlSubsonic, err := ctrlsubsonic.New(dbc, scannr, *confScanNonAdmin, musicPaths, *confPodcastPath, cacheDirAudio, coverCache, jukebx, playlistStore, scrobblers, podcast, transcoder, lastfmClient, artistInfoCache, albumInfoCache, tagReader, resolveProxyPath)
+	ctrlSubsonic, err := ctrlsubsonic.New(dbc, userCache, scannr, *confScanNonAdmin, musicPaths, *confPodcastPath, cacheDirAudio, coverCache, jukebx, playlistStore, scrobblers, podcast, transcoder, lastfmClient, artistInfoCache, albumInfoCache, tagReader, resolveProxyPath)
 	if err != nil {
 		log.Panicf("error creating subsonic controller: %v\n", err)
 	}
@@ -314,7 +316,7 @@ func main() {
 	var (
 		readTimeout  = 5 * time.Second
 		writeTimeout = 5 * time.Second
-		idleTimeout  = 5 * time.Second
+		idleTimeout  = 120 * time.Second
 	)
 
 	if *confPprof {
@@ -491,6 +493,11 @@ func main() {
 	})
 
 	errgrp.Go(func() error {
+		defer logJob("refresh artist info on demand")()
+		return artistInfoCache.Run(ctx)
+	})
+
+	errgrp.Go(func() error {
 		if _, _, _, err := lastfmClientSettingsFunc(); err != nil {
 			return nil
 		}
@@ -498,7 +505,7 @@ func main() {
 		defer logJob("refresh artist info")()
 
 		for range dbNotify.Listen(ctx, 8*time.Second, 6*time.Hour) {
-			if err := artistInfoCache.Refresh(); err != nil {
+			if err := artistInfoCache.RefreshContext(ctx); err != nil && !errors.Is(err, context.Canceled) {
 				log.Printf("error in artist info cache: %v", err)
 			}
 		}

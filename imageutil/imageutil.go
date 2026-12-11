@@ -48,6 +48,6 @@ func Fit(img image.Image, size int) image.Image {
 
 func Resize(img image.Image, width, height int) image.Image {
 	resized := image.NewNRGBA(image.Rect(0, 0, width, height))
-	draw.CatmullRom.Scale(resized, resized.Bounds(), img, img.Bounds(), draw.Src, nil)
+	draw.BiLinear.Scale(resized, resized.Bounds(), img, img.Bounds(), draw.Src, nil)
 	return resized
 }

@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -15,18 +17,200 @@ import (
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/lastfm"
 	"go.senan.xyz/gonic/musicbrainz"
+	"golang.org/x/sync/singleflight"
 )
 
-const keepFor = 30 * time.Hour * 24
+const (
+	keepFor             = 30 * time.Hour * 24
+	asyncQueueSize      = 128
+	asyncLookupTimeout  = 2 * time.Minute // musicbrainz related artists are walked at its rate limit
+	asyncFailureBackoff = 5 * time.Minute
+	maxBackoffEntries   = 1024
+)
 
 type ArtistInfoCache struct {
 	db           *db.DB
 	lastfmClient *lastfm.Client
 	mbClient     *musicbrainz.Client
+
+	now func() time.Time
+	sf  singleflight.Group
+
+	mu          sync.Mutex
+	running     bool
+	stopped     bool
+	queue       chan int
+	queued      map[int]struct{}
+	failedUntil map[int]time.Time
 }
 
 func New(db *db.DB, lastfmClient *lastfm.Client, mbClient *musicbrainz.Client) *ArtistInfoCache {
-	return &ArtistInfoCache{db: db, lastfmClient: lastfmClient, mbClient: mbClient}
+	return &ArtistInfoCache{
+		db:           db,
+		lastfmClient: lastfmClient,
+		mbClient:     mbClient,
+		now:          time.Now,
+		queue:        make(chan int, asyncQueueSize),
+		queued:       make(map[int]struct{}),
+		failedUntil:  make(map[int]time.Time),
+	}
+}
+
+// Run processes refreshes scheduled by GetCachedAndRefresh until ctx is cancelled.
+func (a *ArtistInfoCache) Run(ctx context.Context) error {
+	a.mu.Lock()
+	if a.running {
+		a.mu.Unlock()
+		return fmt.Errorf("artist info cache worker already running")
+	}
+	a.running = true
+	a.stopped = false
+	a.mu.Unlock()
+
+	defer func() {
+		a.mu.Lock()
+		a.running = false
+		a.stopped = true
+		for len(a.queue) > 0 {
+			delete(a.queued, <-a.queue)
+		}
+		a.mu.Unlock()
+	}()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case artistID := <-a.queue:
+			a.refreshOne(ctx, artistID)
+		}
+	}
+}
+
+// GetCachedAndRefresh returns the cached ArtistInfo without waiting on any upstream request.
+// when the entry is missing or expired it schedules a refresh on the Run worker. on a cold
+// miss it returns (nil, nil).
+func (a *ArtistInfoCache) GetCachedAndRefresh(ctx context.Context, artistID int) (*db.ArtistInfo, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	var artistInfo db.ArtistInfo
+	if err := a.db.Find(&artistInfo, "id=?", artistID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, fmt.Errorf("find artist info in db: %w", err)
+	}
+
+	if artistInfo.ID == 0 {
+		a.enqueueRefresh(artistID)
+		return nil, nil
+	}
+	if a.now().Sub(artistInfo.UpdatedAt) > keepFor {
+		a.enqueueRefresh(artistID)
+	}
+	return &artistInfo, nil
+}
+
+func (a *ArtistInfoCache) enqueueRefresh(artistID int) bool {
+	now := a.now()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if a.stopped {
+		return false
+	}
+	if _, ok := a.queued[artistID]; ok {
+		return false
+	}
+	if until, ok := a.failedUntil[artistID]; ok {
+		if now.Before(until) {
+			return false
+		}
+		delete(a.failedUntil, artistID)
+	}
+
+	select {
+	case a.queue <- artistID:
+		a.queued[artistID] = struct{}{}
+		return true
+	default:
+		return false
+	}
+}
+
+func (a *ArtistInfoCache) refreshOne(ctx context.Context, artistID int) {
+	failed := false
+	defer func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		delete(a.queued, artistID)
+		if !failed {
+			delete(a.failedUntil, artistID)
+			return
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		now := a.now()
+		if len(a.failedUntil) >= maxBackoffEntries {
+			for id, until := range a.failedUntil {
+				if !now.Before(until) {
+					delete(a.failedUntil, id)
+				}
+			}
+			if len(a.failedUntil) >= maxBackoffEntries {
+				clear(a.failedUntil)
+			}
+		}
+		a.failedUntil[artistID] = now.Add(asyncFailureBackoff)
+	}()
+
+	var artist db.Artist
+	if err := a.db.Find(&artist, "id=?", artistID).Error; err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			log.Printf("error finding artist %d for async info refresh: %v", artistID, err)
+		}
+		failed = true
+		return
+	}
+	if artist.Name == "" {
+		failed = true
+		return
+	}
+
+	lookupCtx, cancel := context.WithTimeout(ctx, asyncLookupTimeout)
+	defer cancel()
+	if _, err := a.lookupShared(lookupCtx, &artist); err != nil {
+		if ctx.Err() == nil {
+			log.Printf("error refreshing artist info for %q: %v", artist.Name, err)
+			failed = true
+		}
+	}
+}
+
+// lookupShared runs Lookup for the artist unless its info is already fresh, sharing one
+// upstream lookup between concurrent callers.
+func (a *ArtistInfoCache) lookupShared(ctx context.Context, artist *db.Artist) (*db.ArtistInfo, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	ch := a.sf.DoChan(strconv.Itoa(artist.ID), func() (any, error) {
+		var current db.ArtistInfo
+		if err := a.db.Find(&current, "id=?", artist.ID).Error; err == nil &&
+			current.ID != 0 && a.now().Sub(current.UpdatedAt) <= keepFor {
+			return &current, nil
+		}
+		return a.Lookup(ctx, artist)
+	})
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case res := <-ch:
+		if res.Err != nil {
+			return nil, res.Err
+		}
+		cp := *res.Val.(*db.ArtistInfo)
+		return &cp, nil
+	}
 }
 
 func (a *ArtistInfoCache) GetOrLookup(ctx context.Context, artistID int) (*db.ArtistInfo, error) {
@@ -43,8 +227,8 @@ func (a *ArtistInfoCache) GetOrLookup(ctx context.Context, artistID int) (*db.Ar
 		return nil, fmt.Errorf("find artist info in db: %w", err)
 	}
 
-	if artistInfo.ID == 0 || time.Since(artistInfo.UpdatedAt) > keepFor {
-		return a.Lookup(ctx, &artist)
+	if artistInfo.ID == 0 || a.now().Sub(artistInfo.UpdatedAt) > keepFor {
+		return a.lookupShared(ctx, &artist)
 	}
 
 	return &artistInfo, nil
@@ -131,9 +315,16 @@ func (a *ArtistInfoCache) Lookup(ctx context.Context, artist *db.Artist) (*db.Ar
 }
 
 func (a *ArtistInfoCache) Refresh() error {
+	return a.RefreshContext(context.Background())
+}
+
+func (a *ArtistInfoCache) RefreshContext(ctx context.Context) error {
 	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		q := a.db.
-			Where("artist_infos.id IS NULL OR artist_infos.updated_at<?", time.Now().Add(-keepFor)).
+			Where("artist_infos.id IS NULL OR artist_infos.updated_at<?", a.now().Add(-keepFor)).
 			Joins("LEFT JOIN artist_infos ON artist_infos.id=artists.id").
 			Limit(1)
 
@@ -146,7 +337,13 @@ func (a *ArtistInfoCache) Refresh() error {
 			return nil
 		}
 
-		if _, err := a.Lookup(context.Background(), &artist); err != nil {
+		lookupCtx, cancel := context.WithTimeout(ctx, asyncLookupTimeout)
+		_, err := a.lookupShared(lookupCtx, &artist)
+		cancel()
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 			log.Printf("error looking up non cached artist %q: %v", artist.Name, err)
 			continue
 		}

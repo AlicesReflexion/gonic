@@ -3,6 +3,7 @@ package ctrlsubsonic
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -31,6 +32,7 @@ import (
 	"go.senan.xyz/gonic/mockfs"
 	playlistp "go.senan.xyz/gonic/playlist"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/params"
+	"go.senan.xyz/gonic/server/ctrlsubsonic/spec"
 	"go.senan.xyz/gonic/transcode"
 )
 
@@ -544,4 +546,93 @@ func TestParams(t *testing.T) {
 	require.NoError(t, err)
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	handler.ServeHTTP(nil, r)
+}
+
+func TestWriteRespGzip(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+
+	get := func(h http.Handler, params url.Values, acceptEncoding string) *httptest.ResponseRecorder {
+		rr, req := makeHTTPMock(params, f.admin)
+		if acceptEncoding != "" {
+			req.Header.Set("Accept-Encoding", acceptEncoding)
+		}
+		h.ServeHTTP(rr, req)
+		require.Equal(t, http.StatusOK, rr.Code)
+		return rr
+	}
+	albumList := resp(f.contr.ServeGetAlbumListTwo)
+	albumListParams := func() url.Values { return url.Values{"type": {"alphabeticalByName"}, "size": {"50"}} }
+
+	plain := get(albumList, albumListParams(), "")
+	require.Empty(t, plain.Header().Get("Content-Encoding"))
+	require.Equal(t, "Accept-Encoding", plain.Header().Get("Vary"))
+	require.GreaterOrEqual(t, plain.Body.Len(), gzipMinSize)
+
+	for _, acceptEncoding := range []string{"gzip", "deflate, gzip;q=0.8", "br, GZIP"} {
+		gz := get(albumList, albumListParams(), acceptEncoding)
+		require.Equal(t, "gzip", gz.Header().Get("Content-Encoding"), acceptEncoding)
+		require.Equal(t, "Accept-Encoding", gz.Header().Get("Vary"))
+		require.Equal(t, "application/json", gz.Header().Get("Content-Type"))
+		require.Equal(t, "9", gz.Header().Get("X-Total-Count"))
+		zr, err := gzip.NewReader(gz.Body)
+		require.NoError(t, err)
+		body, err := io.ReadAll(zr)
+		require.NoError(t, err)
+		require.Equal(t, plain.Body.String(), string(body))
+	}
+
+	// refused or unknown encodings, small bodies, and raw handlers are never compressed
+	for _, acceptEncoding := range []string{"gzip;q=0", "deflate", "identity"} {
+		rr := get(albumList, albumListParams(), acceptEncoding)
+		require.Empty(t, rr.Header().Get("Content-Encoding"), acceptEncoding)
+		require.Equal(t, plain.Body.String(), rr.Body.String())
+	}
+	ping := get(resp(f.contr.ServePing), url.Values{}, "gzip")
+	require.Empty(t, ping.Header().Get("Content-Encoding"))
+	require.Empty(t, ping.Header().Get("Vary"))
+
+	raw := get(respRaw(func(_ http.ResponseWriter, r *http.Request) *spec.Response {
+		return f.contr.ServeGetAlbumListTwo(r)
+	}), albumListParams(), "gzip")
+	require.Empty(t, raw.Header().Get("Content-Encoding"))
+	require.Equal(t, plain.Body.String(), raw.Body.String())
+
+	// xml is compressed too
+	xmlParams := albumListParams()
+	xmlParams.Set("f", "xml")
+	xmlResp := get(albumList, xmlParams, "gzip")
+	require.Equal(t, "gzip", xmlResp.Header().Get("Content-Encoding"))
+	require.Equal(t, "application/xml", xmlResp.Header().Get("Content-Type"))
+}
+
+func TestWithUserCache(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+
+	userCache := db.NewUserCache(f.dbc, time.Hour)
+	var gotUser *db.User
+	h := withParams(withUser(userCache)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotUser = r.Context().Value(CtxUser).(*db.User)
+	})))
+	auth := func(password string) *httptest.ResponseRecorder {
+		gotUser = nil
+		req := httptest.NewRequest(http.MethodGet, "/?"+url.Values{"u": {"alt"}, "p": {password}, "c": {"test"}, "f": {"json"}}.Encode(), nil)
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, req)
+		return rr
+	}
+
+	auth("alt")
+	require.NotNil(t, gotUser)
+	require.Equal(t, f.alt.ID, gotUser.ID)
+
+	// a password change is picked up once the admin ui invalidates the cache
+	require.NoError(t, f.dbc.Model(&db.User{}).Where("id=?", f.alt.ID).Update("password", "changed").Error)
+	userCache.Invalidate()
+	rr := auth("alt")
+	require.Nil(t, gotUser)
+	require.Contains(t, rr.Body.String(), "invalid password")
+	auth("changed")
+	require.NotNil(t, gotUser)
 }

@@ -43,6 +43,7 @@ type Controller struct {
 	*http.ServeMux
 
 	dbc              *db.DB
+	userCache        *db.UserCache
 	sessDB           *gormstore.Store
 	scanner          *scanner.Scanner
 	podcasts         *podcast.Podcasts
@@ -52,11 +53,12 @@ type Controller struct {
 
 type ProxyPathResolver func(in string) string
 
-func New(dbc *db.DB, sessDB *gormstore.Store, scanner *scanner.Scanner, podcasts *podcast.Podcasts, lastfmClient *lastfm.Client, resolveProxyPath ProxyPathResolver) (*Controller, error) {
+func New(dbc *db.DB, userCache *db.UserCache, sessDB *gormstore.Store, scanner *scanner.Scanner, podcasts *podcast.Podcasts, lastfmClient *lastfm.Client, resolveProxyPath ProxyPathResolver) (*Controller, error) {
 	c := Controller{
 		ServeMux: http.NewServeMux(),
 
 		dbc:              dbc,
+		userCache:        userCache,
 		sessDB:           sessDB,
 		scanner:          scanner,
 		podcasts:         podcasts,

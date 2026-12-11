@@ -238,12 +238,13 @@ func (c *Controller) ServeGetAlbumListTwo(r *http.Request) *spec.Response {
 		Scopes(spec.WithAlbumRootDir(getMusicFolder(c.musicPaths, params))).
 		Joins("JOIN album_credits ON album_credits.album_id=albums.id AND album_credits.role=?", db.RoleAlbumArtist)
 
-	albums, err := findAlbumPage(q, params.GetOrInt("offset", 0), params.GetOrInt("size", 10), spec.LoadAlbumByTags(user.ID))
+	albums, total, err := findAlbumPage(q, params.GetOrInt("offset", 0), params.GetOrInt("size", 10), spec.LoadAlbumByTags(user.ID))
 	if err != nil {
 		return spec.NewError(0, "error finding albums: %v", err)
 	}
 
 	sub := spec.NewResponse()
+	sub.TotalCount = &total
 	sub.AlbumsTwo = &spec.Albums{
 		List: make([]*spec.Album, len(albums)),
 	}
@@ -375,10 +376,14 @@ func (c *Controller) ServeGetArtistInfoTwo(r *http.Request) *spec.Response {
 	sub := spec.NewResponse()
 	sub.ArtistInfoTwo = &spec.ArtistInfo{}
 
-	info, err := c.artistInfoCache.GetOrLookup(r.Context(), artist.ID)
+	// never wait on upstream lookups here. on a cold miss, respond with what the db has
+	// while the cache worker fetches the rest for next time
+	info, err := c.artistInfoCache.GetCachedAndRefresh(r.Context(), artist.ID)
 	if err != nil {
-		log.Printf("error fetching artist info from lastfm: %v", err)
-		return sub
+		log.Printf("error fetching cached artist info: %v", err)
+	}
+	if info == nil {
+		info = &db.ArtistInfo{}
 	}
 
 	sub.ArtistInfoTwo.Biography = artistinfocache.Biography(info)
@@ -418,23 +423,34 @@ func (c *Controller) ServeGetArtistInfoTwo(r *http.Request) *spec.Response {
 		similar = append(similar, name)
 	}
 
-	for i, similarName := range similar {
-		if i == count {
-			break
-		}
-		var artist spec.ArtistRow
-		err = c.dbc.
-			Scopes(spec.LoadArtistByTags(user.ID)).
-			Where("name=?", similarName).
-			Joins("LEFT JOIN album_credits ON album_credits.artist_id=artists.id AND album_credits.role=?", db.RoleAlbumArtist).
-			Joins("LEFT JOIN albums ON albums.id=album_credits.album_id").
-			Find(&artist).
-			Error
-		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-			return spec.NewError(0, "find similar artist: %v", err)
-		}
+	if count >= 0 && count < len(similar) {
+		similar = similar[:count]
+	}
+	if len(similar) == 0 {
+		return sub
+	}
 
-		if artist.ID == 0 {
+	var similarArtists []*spec.ArtistRow
+	err = c.dbc.
+		Scopes(spec.LoadArtistByTags(user.ID)).
+		Where("artists.name IN (?)", similar).
+		Joins("LEFT JOIN album_credits ON album_credits.artist_id=artists.id AND album_credits.role=?", db.RoleAlbumArtist).
+		Joins("LEFT JOIN albums ON albums.id=album_credits.album_id").
+		Find(&similarArtists).
+		Error
+	if err != nil {
+		return spec.NewError(0, "find similar artists: %v", err)
+	}
+	similarByName := make(map[string]*spec.ArtistRow, len(similarArtists))
+	for _, artist := range similarArtists {
+		if _, ok := similarByName[artist.Name]; !ok {
+			similarByName[artist.Name] = artist
+		}
+	}
+
+	for _, similarName := range similar {
+		artist, ok := similarByName[similarName]
+		if !ok {
 			if !inclNotPresent {
 				continue
 			}
@@ -446,8 +462,7 @@ func (c *Controller) ServeGetArtistInfoTwo(r *http.Request) *spec.Response {
 			})
 			continue
 		}
-
-		sub.ArtistInfoTwo.Similar = append(sub.ArtistInfoTwo.Similar, spec.NewArtistByTags(&artist))
+		sub.ArtistInfoTwo.Similar = append(sub.ArtistInfoTwo.Similar, spec.NewArtistByTags(artist))
 	}
 
 	return sub
@@ -649,15 +664,20 @@ func (c *Controller) ServeGetTopSongs(r *http.Request) *spec.Response {
 		}
 	}
 
-	info, err := c.artistInfoCache.GetOrLookup(r.Context(), artist.ID)
+	// never wait on upstream lookups here. on a cold miss the cache worker fetches the top
+	// tracks for next time
+	info, err := c.artistInfoCache.GetCachedAndRefresh(r.Context(), artist.ID)
 	if err != nil {
-		log.Printf("error fetching artist info from lastfm: %v", err)
+		log.Printf("error fetching cached artist info: %v", err)
 		return spec.NewResponse()
 	}
 
 	sub := spec.NewResponse()
 	sub.TopSongs = &spec.TopSongs{
 		Tracks: make([]*spec.TrackChild, 0),
+	}
+	if info == nil {
+		return sub
 	}
 
 	topTrackNames := info.GetLastFMTopTracks()

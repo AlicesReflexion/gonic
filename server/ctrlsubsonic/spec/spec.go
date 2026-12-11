@@ -67,6 +67,9 @@ type Response struct {
 	OpenSubsonic           bool                    `xml:"openSubsonic,attr"      json:"openSubsonic"`
 	OpenSubsonicExtensions *OpenSubsonicExtensions `xml:"openSubsonicExtensions" json:"openSubsonicExtensions,omitempty"`
 
+	// TotalCount, when set, is sent as the X-Total-Count response header and never serialised
+	TotalCount *int `xml:"-" json:"-"`
+
 	Error                 *Error                 `xml:"error"                 json:"error,omitempty"`
 	Albums                *Albums                `xml:"albumList"             json:"albumList,omitempty"`
 	AlbumsTwo             *Albums                `xml:"albumList2"            json:"albumList2,omitempty"`

@@ -110,6 +110,7 @@ func (db *DB) Migrate(ctx MigrationContext) error {
 		construct(ctx, "202610221200", migrateAddAudioProperties),
 		construct(ctx, "202611201100", migrateAddAlbumInfoLastFMGenres),
 		construct(ctx, "202612051200", migrateClearInvalidMusicBrainzIDs),
+		construct(ctx, "202612111200", migrateAddListSortIndexes),
 	}
 
 	return gormigrate.
@@ -1172,4 +1173,15 @@ func migrateClearInvalidMusicBrainzIDs(tx *gorm.DB, _ MigrationContext) error {
 		}
 	}
 	return nil
+}
+
+func migrateAddListSortIndexes(tx *gorm.DB, _ MigrationContext) error {
+	// cover the album list orderings and filters (alphabeticalByName, byYear), getArtists'
+	// case insensitive artist ordering, and track lookups by title such as getTopSongs
+	return tx.Exec(`
+		CREATE INDEX IF NOT EXISTS idx_albums_tag_title ON "albums" (tag_title);
+		CREATE INDEX IF NOT EXISTS idx_albums_tag_year ON "albums" (tag_year);
+		CREATE INDEX IF NOT EXISTS idx_artists_name_nocase ON "artists" (name COLLATE NOCASE);
+		CREATE INDEX IF NOT EXISTS idx_tracks_tag_title ON "tracks" (tag_title);
+	`).Error
 }

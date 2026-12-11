@@ -133,7 +133,7 @@ func (c *Controller) ServeLinkLastFMDo(r *http.Request) *Response {
 	}
 	user := r.Context().Value(CtxUser).(*db.User)
 	user.LastFMSession = sessionKey
-	if err := c.dbc.Save(user).Error; err != nil {
+	if err := c.saveUser(user); err != nil {
 		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("save user: %v", err)}}
 	}
 	return &Response{redirect: "/admin/home"}
@@ -142,7 +142,7 @@ func (c *Controller) ServeLinkLastFMDo(r *http.Request) *Response {
 func (c *Controller) ServeUnlinkLastFMDo(r *http.Request) *Response {
 	user := r.Context().Value(CtxUser).(*db.User)
 	user.LastFMSession = ""
-	if err := c.dbc.Save(user).Error; err != nil {
+	if err := c.saveUser(user); err != nil {
 		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("save user: %v", err)}}
 	}
 	return &Response{redirect: "/admin/home"}
@@ -160,7 +160,7 @@ func (c *Controller) ServeLinkListenBrainzDo(r *http.Request) *Response {
 	user := r.Context().Value(CtxUser).(*db.User)
 	user.ListenBrainzURL = url
 	user.ListenBrainzToken = token
-	if err := c.dbc.Save(user).Error; err != nil {
+	if err := c.saveUser(user); err != nil {
 		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("save user: %v", err)}}
 	}
 	return &Response{redirect: "/admin/home"}
@@ -170,7 +170,7 @@ func (c *Controller) ServeUnlinkListenBrainzDo(r *http.Request) *Response {
 	user := r.Context().Value(CtxUser).(*db.User)
 	user.ListenBrainzURL = ""
 	user.ListenBrainzToken = ""
-	if err := c.dbc.Save(user).Error; err != nil {
+	if err := c.saveUser(user); err != nil {
 		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("save user: %v", err)}}
 	}
 	return &Response{redirect: "/admin/home"}
@@ -202,7 +202,7 @@ func (c *Controller) ServeChangeUsernameDo(r *http.Request) *Response {
 		}
 	}
 	user.Name = usernameNew
-	if err := c.dbc.Save(user).Error; err != nil {
+	if err := c.saveUser(user); err != nil {
 		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("save username: %v", err)}}
 	}
 	return &Response{redirect: "/admin/home"}
@@ -235,7 +235,7 @@ func (c *Controller) ServeChangePasswordDo(r *http.Request) *Response {
 		}
 	}
 	user.Password = passwordOne
-	if err := c.dbc.Save(user).Error; err != nil {
+	if err := c.saveUser(user); err != nil {
 		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("save user: %v", err)}}
 	}
 	return &Response{redirect: "/admin/home"}
@@ -267,7 +267,7 @@ func (c *Controller) ServeChangeAvatarDo(r *http.Request) *Response {
 		}
 	}
 	user.Avatar = avatar
-	if err := c.dbc.Save(user).Error; err != nil {
+	if err := c.saveUser(user); err != nil {
 		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("save user: %v", err)}}
 	}
 	return &Response{
@@ -282,7 +282,7 @@ func (c *Controller) ServeDeleteAvatarDo(r *http.Request) *Response {
 		return &Response{code: 400, err: err.Error()}
 	}
 	user.Avatar = nil
-	if err := c.dbc.Save(user).Error; err != nil {
+	if err := c.saveUser(user); err != nil {
 		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("save user: %v", err)}}
 	}
 	return &Response{
@@ -315,7 +315,7 @@ func (c *Controller) ServeDeleteUserDo(r *http.Request) *Response {
 			flashW:   []string{"can't delete the admin user"},
 		}
 	}
-	if err := c.dbc.Delete(user).Error; err != nil {
+	if err := c.deleteUser(user); err != nil {
 		return &Response{redirect: r.Referer(), flashW: []string{fmt.Sprintf("delete user: %v", err)}}
 	}
 	return &Response{redirect: "/admin/home"}
@@ -345,7 +345,7 @@ func (c *Controller) ServeCreateUserDo(r *http.Request) *Response {
 		Name:     username,
 		Password: passwordOne,
 	}
-	if err := c.dbc.Create(&user).Error; err != nil {
+	if err := c.createUser(&user); err != nil {
 		return &Response{
 			redirect: r.Referer(),
 			flashW:   []string{fmt.Sprintf("could not create user %q: %v", username, err)},
@@ -742,4 +742,21 @@ func doScan(scanner *scanner.Scanner, opts scanner.ScanOptions) {
 			log.Printf("error while scanning: %v\n", err)
 		}
 	}()
+}
+
+// saveUser, createUser, and deleteUser write the user and drop the subsonic api's cached
+// users, so changed credentials and settings apply to the next request.
+func (c *Controller) saveUser(user *db.User) error {
+	defer c.userCache.Invalidate()
+	return c.dbc.Save(user).Error
+}
+
+func (c *Controller) createUser(user *db.User) error {
+	defer c.userCache.Invalidate()
+	return c.dbc.Create(user).Error
+}
+
+func (c *Controller) deleteUser(user *db.User) error {
+	defer c.userCache.Invalidate()
+	return c.dbc.Delete(user).Error
 }

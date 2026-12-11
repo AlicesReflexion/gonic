@@ -795,17 +795,35 @@ func scrobbleStatsUpdatePodcastEpisode(dbc *db.DB, peID int) error {
 
 // findAlbumPage finds one page of albums, ordered and filtered by q. it pages the album ids
 // first so that load - which selects the expensive per album aggregates - runs for that page
-// only, then restores the page's order.
-func findAlbumPage(q *gorm.DB, offset, limit int, load func(*gorm.DB) *gorm.DB) ([]*spec.AlbumRow, error) {
+// only, then restores the page's order. it also returns the total number of albums matching q,
+// ignoring offset and limit.
+func findAlbumPage(q *gorm.DB, offset, limit int, load func(*gorm.DB) *gorm.DB) ([]*spec.AlbumRow, int, error) {
+	q = q.
+		Model(&db.Album{}).
+		Group("albums.id")
+
+	var total int
+	matching := q.Select("albums.id").Order("", true).QueryExpr()
+	if err := q.New().
+		Raw("SELECT count(*) FROM (?) AS matching_albums", matching).
+		Row().
+		Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count albums: %w", err)
+	}
+	if limit == 0 || total == 0 {
+		return []*spec.AlbumRow{}, total, nil
+	}
+
 	var ids []int
 	if err := q.
-		Model(&db.Album{}).
-		Group("albums.id").
 		Offset(offset).
 		Limit(limit).
 		Pluck("albums.id", &ids).
 		Error; err != nil {
-		return nil, fmt.Errorf("find album ids: %w", err)
+		return nil, 0, fmt.Errorf("find album ids: %w", err)
+	}
+	if len(ids) == 0 {
+		return []*spec.AlbumRow{}, total, nil
 	}
 
 	var albums []*spec.AlbumRow
@@ -814,7 +832,7 @@ func findAlbumPage(q *gorm.DB, offset, limit int, load func(*gorm.DB) *gorm.DB) 
 		Where("albums.id IN (?)", ids).
 		Find(&albums).
 		Error; err != nil {
-		return nil, fmt.Errorf("find albums: %w", err)
+		return nil, 0, fmt.Errorf("find albums: %w", err)
 	}
 
 	positions := make(map[int]int, len(ids))
@@ -825,7 +843,7 @@ func findAlbumPage(q *gorm.DB, offset, limit int, load func(*gorm.DB) *gorm.DB) 
 		return cmp.Compare(positions[a.ID], positions[b.ID])
 	})
 
-	return albums, nil
+	return albums, total, nil
 }
 
 func getMusicFolder(musicPaths []MusicPath, p params.Params) string {

@@ -172,12 +172,13 @@ func (c *Controller) ServeGetAlbumList(r *http.Request) *spec.Response {
 		Scopes(spec.WithAlbumRootDir(getMusicFolder(c.musicPaths, params))).
 		Joins("JOIN album_credits ON album_credits.album_id=albums.id AND album_credits.role=?", db.RoleAlbumArtist)
 
-	folders, err := findAlbumPage(q, params.GetOrInt("offset", 0), params.GetOrInt("size", 10), spec.LoadAlbumListByFolder(user.ID))
+	folders, total, err := findAlbumPage(q, params.GetOrInt("offset", 0), params.GetOrInt("size", 10), spec.LoadAlbumListByFolder(user.ID))
 	if err != nil {
 		return spec.NewError(0, "error finding albums: %v", err)
 	}
 
 	sub := spec.NewResponse()
+	sub.TotalCount = &total
 	sub.Albums = &spec.Albums{
 		List: make([]*spec.Album, len(folders)),
 	}

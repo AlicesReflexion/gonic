@@ -1,6 +1,8 @@
 package handlerutil
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 
@@ -33,5 +35,16 @@ func TestRedactedURL(t *testing.T) {
 			require.Equal(t, tt.want, redactedURL(u).String())
 			require.Equal(t, original, *u)
 		})
+	}
+}
+
+func TestBasicCORSExposesTotalCount(t *testing.T) {
+	t.Parallel()
+
+	for _, method := range []string{http.MethodGet, http.MethodOptions} {
+		rr := httptest.NewRecorder()
+		BasicCORS(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})).
+			ServeHTTP(rr, httptest.NewRequest(method, "/rest/getAlbumList2", nil))
+		require.Equal(t, "X-Total-Count", rr.Header().Get("Access-Control-Expose-Headers"), method)
 	}
 }
