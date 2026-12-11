@@ -20,6 +20,7 @@
 - [listenbrainz](https://listenbrainz.org/) scrobbling (thank you [spezifisch](https://github.com/spezifisch), [lxea](https://github.com/lxea))
 - artist similarities and biographies from the last.fm api
 - support for multi valued tags like albumartists and genres ([see more](#multi-valued-tags-v016))
+- serving supplementary album files (booklets, scans, cues, logs) via the `albumFiles` opensubsonic extension ([see more](#album-supplementary-files))
 - a web interface for configuration (set up last.fm, manage users, start scans, etc.)
 - support for the [album-artist](https://mkoby.com/2007/02/18/artist-versus-album-artist/) tag, to not clutter your artist list with compilation album appearances
 - written in [go](https://golang.org/), so lightweight and suitable for a raspberry pi, etc. (see ARM images below)
@@ -183,3 +184,14 @@ $ touch "/path/to/music/Alan Vega/(1980) Alan Vega [MP3]/.gonicignore"
 ```
 
 for excluding by name across the whole library, see the `-exclude-pattern` option.
+
+## album supplementary files
+
+gonic implements the `albumFiles` (v1) opensubsonic extension, serving the files stored alongside an album (eg. booklets, scans, cue and log files) straight from disk without indexing them.
+
+- `getAlbumFiles?id=<albumId>` lists an album folder's files, each with an opaque download token
+- `downloadAlbumFile?token=<token>` downloads a file as an attachment
+
+files are found up to 3 subfolders deep (at most 50). audio files, lyrics (`.lrc` and `.txt` files matching a track), the album cover, hidden and system files, symlinks, nested albums, and anything matched by `.gonicignore` or `-exclude-pattern` are skipped. note the example `-exclude-pattern` above excludes `[sS]cans` and `[aA]rtwork` folders.
+
+to turn it off, tick `disable album supplementary file downloads` under `album files` on the web interface home page. this stops advertising the extension and blocks both endpoints, without affecting track `/download`.
