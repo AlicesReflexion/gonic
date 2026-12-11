@@ -112,6 +112,7 @@ func New(dbc *db.DB, userCache *db.UserCache, sessDB *gormstore.Store, scanner *
 	c.Handle("POST /create_user_do", adminChain(resp(c.ServeCreateUserDo)))
 	c.Handle("GET /update_lastfm_api_key", adminChain(resp(c.ServeUpdateLastFMAPIKey)))
 	c.Handle("POST /update_lastfm_api_key_do", adminChain(resp(c.ServeUpdateLastFMAPIKeyDo)))
+	c.Handle("POST /update_album_files_do", adminChain(resp(c.ServeUpdateAlbumFilesDo)))
 	c.Handle("POST /start_scan_inc_do", adminChain(resp(c.ServeStartScanIncDo)))
 	c.Handle("POST /start_scan_full_do", adminChain(resp(c.ServeStartScanFullDo)))
 	c.Handle("POST /add_podcast_do", adminChain(resp(c.ServePodcastAddDo)))
@@ -296,6 +297,7 @@ type templateData struct {
 	TranscodeProfiles          map[string]transcode.Profile
 	TranscodeProfilesByCodec   map[transcode.CodecName][]string
 	TranscodeFormatsExhausted  bool
+	AlbumFilesDisabled         bool
 
 	CurrentLastFMAPIKey    string
 	CurrentLastFMAPISecret string

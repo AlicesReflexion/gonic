@@ -76,6 +76,15 @@ func (c *Controller) ServeHome(r *http.Request) *Response {
 		data.LastScanTime = time.Unix(i, 0)
 	}
 
+	// album files box
+	if user.IsAdmin {
+		albumFilesDisabled, err := c.dbc.GetSetting(db.AlbumFilesDisabled)
+		if err != nil {
+			return &Response{code: 500, err: fmt.Sprintf("error getting album files setting: %v", err)}
+		}
+		data.AlbumFilesDisabled = albumFilesDisabled == "true"
+	}
+
 	// transcoding box
 	err = c.dbc.
 		Where("user_id=?", user.ID).
@@ -370,6 +379,26 @@ func (c *Controller) ServeUpdateLastFMAPIKey(r *http.Request) *Response {
 		template: "update_lastfm_api_key.tmpl",
 		data:     data,
 	}
+}
+
+// ServeUpdateAlbumFilesDo toggles the album supplementary files endpoints
+// (getAlbumFiles, downloadAlbumFile and the albumFiles extension). It does not
+// affect the subsonic track download endpoint.
+func (c *Controller) ServeUpdateAlbumFilesDo(r *http.Request) *Response {
+	// parse explicitly so a malformed body is rejected rather than read as an
+	// unchecked box, which would silently re-enable downloads
+	if err := r.ParseForm(); err != nil {
+		return &Response{code: 400, err: fmt.Sprintf("parse form: %v", err)}
+	}
+	disabled := r.PostForm.Get("disabled") != ""
+	if err := c.dbc.SetSetting(db.AlbumFilesDisabled, strconv.FormatBool(disabled)); err != nil {
+		return &Response{redirect: "/admin/home", flashW: []string{fmt.Sprintf("couldn't update album files setting: %v", err)}}
+	}
+	msg := "album supplementary file downloads enabled"
+	if disabled {
+		msg = "album supplementary file downloads disabled"
+	}
+	return &Response{redirect: "/admin/home", flashN: []string{msg}}
 }
 
 func (c *Controller) ServeUpdateLastFMAPIKeyDo(r *http.Request) *Response {

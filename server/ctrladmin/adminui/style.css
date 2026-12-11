@@ -48,6 +48,15 @@ input[type="submit"] {
   @apply text-center w-[6rem] md:w-[8rem] font-bold;
 }
 
+input[type="checkbox"] {
+  @apply inline-block w-auto min-w-0 md:min-w-0 h-auto p-0 outline-none cursor-pointer;
+  appearance: auto;
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: auto;
+}
+
 .ellipsis {
   @apply max-w-full overflow-hidden text-ellipsis whitespace-nowrap;
 }

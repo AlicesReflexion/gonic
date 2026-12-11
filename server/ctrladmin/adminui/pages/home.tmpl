@@ -181,6 +181,22 @@
 
 {{ if .User.IsAdmin }}
 {{ component "block" (props .
+    "Icon" "list"
+    "Name" "album files"
+    "Desc" "subsonic clients can list and download supplementary files stored alongside albums, such as booklets, scans, cue sheets and rip logs. disabling this does not affect track downloads"
+) }}
+    <form class="flex flex-col gap-2 items-end" action="{{ path "/admin/update_album_files_do" }}" method="post">
+        <label class="inline-flex items-center gap-2">
+            <input class="auto-submit" type="checkbox" name="disabled" value="1"{{ if .AlbumFilesDisabled }} checked{{ end }}>
+            <span>disable album supplementary file downloads</span>
+        </label>
+        <noscript><input type="submit" value="save"></noscript>
+    </form>
+{{ end }}
+{{ end }}
+
+{{ if .User.IsAdmin }}
+{{ component "block" (props .
     "Icon" "rss"
     "Name" "podcasts"
     "Desc" "you can add podcasts rss feeds here"
