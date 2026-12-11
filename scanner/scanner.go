@@ -34,8 +34,8 @@ var (
 	ErrReadingTags     = errors.New("could not read tags")
 )
 
-// ignoreMarker excludes the directory where it is placed and all subdirectories from scanning
-const ignoreMarker = ".gonicignore"
+// IgnoreMarker excludes the directory where it is placed and all subdirectories from scanning
+const IgnoreMarker = ".gonicignore"
 
 type Scanner struct {
 	db                 *db.DB
@@ -232,7 +232,7 @@ func watchCallback(watcher *fsnotify.Watcher, absPath string, d fs.DirEntry, err
 		return nil
 	}
 
-	if hasIgnoreMarker(absPath) {
+	if HasIgnoreMarker(absPath) {
 		return fs.SkipDir
 	}
 
@@ -258,8 +258,8 @@ func (s *Scanner) scanCallback(st *State, absPath string, d fs.DirEntry, err err
 		return nil
 	}
 
-	if hasIgnoreMarker(absPath) {
-		log.Printf("ignoring folder %q, found %s", absPath, ignoreMarker)
+	if HasIgnoreMarker(absPath) {
+		log.Printf("ignoring folder %q, found %s", absPath, IgnoreMarker)
 		return fs.SkipDir
 	}
 
@@ -1153,9 +1153,18 @@ func musicDirRelative(musicDirs []string, absPath string) (musicDir, relPath str
 	return
 }
 
-func hasIgnoreMarker(dir string) bool {
-	_, err := os.Lstat(filepath.Join(dir, ignoreMarker))
+// HasIgnoreMarker reports whether dir contains an IgnoreMarker file
+func HasIgnoreMarker(dir string) bool {
+	_, err := os.Lstat(filepath.Join(dir, IgnoreMarker))
 	return err == nil
+}
+
+// IsExcluded reports whether absPath matches the configured exclude pattern
+func (s *Scanner) IsExcluded(absPath string) bool {
+	if s == nil || s.excludePattern == nil {
+		return false
+	}
+	return s.excludePattern.MatchString(absPath)
 }
 
 func symWalk(absPath string, fn fs.WalkDirFunc) error {

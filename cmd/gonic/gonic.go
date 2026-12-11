@@ -252,17 +252,18 @@ func main() {
 		jukebx = jukebox.New()
 	}
 
-	sessKey, err := dbc.GetSetting("session_key")
+	sessKey, err := dbc.GetSetting(db.SessionKey)
 	if err != nil {
 		log.Panicf("error getting session key: %v\n", err)
 	}
 	if sessKey == "" {
 		sessKey = rand.Text()
-		if err := dbc.SetSetting("session_key", sessKey); err != nil {
+		if err := dbc.SetSetting(db.SessionKey, sessKey); err != nil {
 			log.Panicf("error setting session key: %v\n", err)
 		}
 	}
 	sessDB := gormstore.New(dbc.DB, []byte(sessKey))
+	albumFileKey := ctrlsubsonic.DeriveAlbumFileKey([]byte(sessKey))
 	sessDB.SessionOpts.HttpOnly = true
 	sessDB.SessionOpts.SameSite = http.SameSiteLaxMode
 
@@ -284,7 +285,7 @@ func main() {
 		log.Panicf("error creating admin controller: %v\n", err)
 	}
 	coverCache := cache.New(cacheDirCovers, *confCoverCacheSize)
-	ctrlSubsonic, err := ctrlsubsonic.New(dbc, userCache, scannr, *confScanNonAdmin, musicPaths, *confPodcastPath, cacheDirAudio, coverCache, jukebx, playlistStore, scrobblers, podcast, transcoder, lastfmClient, artistInfoCache, albumInfoCache, tagReader, resolveProxyPath)
+	ctrlSubsonic, err := ctrlsubsonic.New(dbc, userCache, scannr, *confScanNonAdmin, musicPaths, *confPodcastPath, cacheDirAudio, coverCache, jukebx, playlistStore, scrobblers, podcast, transcoder, lastfmClient, artistInfoCache, albumInfoCache, tagReader, albumFileKey, resolveProxyPath)
 	if err != nil {
 		log.Panicf("error creating subsonic controller: %v\n", err)
 	}

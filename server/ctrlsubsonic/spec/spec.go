@@ -109,6 +109,7 @@ type Response struct {
 	LyricsList            *LyricsList            `xml:"lyricsList"            json:"lyricsList,omitempty"`
 	TranscodeDecision     *TranscodeDecision     `xml:"transcodeDecision"     json:"transcodeDecision,omitempty"`
 	NowPlaying            *NowPlaying            `xml:"nowPlaying"            json:"nowPlaying,omitempty"`
+	AlbumFiles            *AlbumFiles            `xml:"albumFiles"            json:"albumFiles,omitempty"`
 }
 
 func NewResponse() *Response {
@@ -581,6 +582,23 @@ type OpenSubsonicExtension struct {
 }
 
 type OpenSubsonicExtensions []OpenSubsonicExtension
+
+// AlbumFiles lists the supplementary files of an album, for the albumFiles extension
+type AlbumFiles struct {
+	Files []*AlbumFile `xml:"file" json:"file"`
+}
+
+// NewAlbumFiles returns an AlbumFiles with a non nil list, so JSON encodes [] rather than null
+func NewAlbumFiles() *AlbumFiles {
+	return &AlbumFiles{Files: []*AlbumFile{}}
+}
+
+type AlbumFile struct {
+	Token       string `xml:"token,attr"       json:"token"`
+	Name        string `xml:"name,attr"        json:"name"`
+	ContentType string `xml:"contentType,attr" json:"contentType"`
+	Size        int64  `xml:"size,attr"        json:"size"`
+}
 
 // https://opensubsonic.github.io/docs/responses/transcodedecision/
 type TranscodeDecision struct {

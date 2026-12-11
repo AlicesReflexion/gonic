@@ -78,12 +78,14 @@ type Controller struct {
 	albumInfoCache  *albuminfocache.AlbumInfoCache
 	tagReader       tags.Reader
 
+	albumFileKey []byte // signs album file tokens, see DeriveAlbumFileKey
+
 	resolveProxyPath ProxyPathResolver
 
 	coverRender singleflight.Group // keyed by cover cache path
 }
 
-func New(dbc *db.DB, userCache *db.UserCache, scannr *scanner.Scanner, scanNonAdmin bool, musicPaths []MusicPath, podcastsPath string, cacheAudioPath string, coverCache *cache.DirCache, jukebox *jukebox.Jukebox, playlistStore *playlist.Store, scrobblers []scrobble.Scrobbler, podcasts *podcast.Podcasts, transcoder transcode.Transcoder, lastFMClient *lastfm.Client, artistInfoCache *artistinfocache.ArtistInfoCache, albumInfoCache *albuminfocache.AlbumInfoCache, tagReader tags.Reader, resolveProxyPath ProxyPathResolver) (*Controller, error) {
+func New(dbc *db.DB, userCache *db.UserCache, scannr *scanner.Scanner, scanNonAdmin bool, musicPaths []MusicPath, podcastsPath string, cacheAudioPath string, coverCache *cache.DirCache, jukebox *jukebox.Jukebox, playlistStore *playlist.Store, scrobblers []scrobble.Scrobbler, podcasts *podcast.Podcasts, transcoder transcode.Transcoder, lastFMClient *lastfm.Client, artistInfoCache *artistinfocache.ArtistInfoCache, albumInfoCache *albuminfocache.AlbumInfoCache, tagReader tags.Reader, albumFileKey []byte, resolveProxyPath ProxyPathResolver) (*Controller, error) {
 	c := Controller{
 		ServeMux: http.NewServeMux(),
 
@@ -104,6 +106,7 @@ func New(dbc *db.DB, userCache *db.UserCache, scannr *scanner.Scanner, scanNonAd
 		artistInfoCache: artistInfoCache,
 		albumInfoCache:  albumInfoCache,
 		tagReader:       tagReader,
+		albumFileKey:    albumFileKey,
 
 		resolveProxyPath: resolveProxyPath,
 	}
@@ -148,6 +151,7 @@ func New(dbc *db.DB, userCache *db.UserCache, scannr *scanner.Scanner, scanNonAd
 	c.Handle("/getLyricsBySongId", chain(resp(c.ServeGetLyricsBySongID)))
 	c.Handle("/getTranscodeDecision", chain(resp(c.ServeGetTranscodeDecision)))
 	c.Handle("/getNowPlaying", chain(resp(c.ServeGetNowPlaying)))
+	c.Handle("/getAlbumFiles", chain(resp(c.ServeGetAlbumFiles)))
 
 	// raw
 	c.Handle("/getCoverArt", chainRaw(respRaw(c.ServeGetCoverArt)))
@@ -155,6 +159,7 @@ func New(dbc *db.DB, userCache *db.UserCache, scannr *scanner.Scanner, scanNonAd
 	c.Handle("/download", chainRaw(respRaw(c.ServeStream)))
 	c.Handle("/getAvatar", chainRaw(respRaw(c.ServeGetAvatar)))
 	c.Handle("/getTranscodeStream", chainRaw(respRaw(c.ServeGetTranscodeStream)))
+	c.Handle("/downloadAlbumFile", chainRaw(respRaw(c.ServeDownloadAlbumFile)))
 
 	// browse by tag
 	c.Handle("/getAlbum", chain(resp(c.ServeGetAlbum)))

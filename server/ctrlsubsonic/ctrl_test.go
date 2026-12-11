@@ -443,6 +443,7 @@ func newFixture(tb testing.TB) *fixture {
 		artistInfoCache:  artistinfocache.New(dbc, nil, nil),
 		albumInfoCache:   albuminfocache.New(dbc, nil, nil),
 		playlistStore:    playlistStore,
+		albumFileKey:     DeriveAlbumFileKey([]byte("test-key")),
 		resolveProxyPath: func(in string) string { return in },
 	}
 	return f
