@@ -308,6 +308,7 @@ type Artist struct {
 	AlbumCount     int        `xml:"albumCount,attr"             json:"albumCount"`
 	MusicBrainzID  string     `xml:"musicBrainzId,attr"          json:"musicBrainzId"`
 	Disambiguation string     `xml:"disambiguation,attr"         json:"disambiguation"`
+	SortName       string     `xml:"sortName,attr"               json:"sortName"`
 	Roles          []string   `xml:"roles"                       json:"roles"`
 	Albums         []*Album   `xml:"album,omitempty"             json:"album,omitempty"`
 	// star / rating

@@ -114,6 +114,9 @@ func (s *Scanner) ScanAndClean(opts ScanOptions) (*State, error) {
 	if err := s.cleanArtists(st); err != nil {
 		return nil, fmt.Errorf("clean artists: %w", err)
 	}
+	if err := s.refreshArtistSortNames(); err != nil {
+		return nil, fmt.Errorf("refresh artist sort names: %w", err)
+	}
 	if err := s.cleanGenres(st); err != nil {
 		return nil, fmt.Errorf("clean genres: %w", err)
 	}
@@ -184,6 +187,9 @@ func (s *Scanner) ExecuteWatch(ctx context.Context) error {
 					log.Printf("error walking: %v", err)
 					continue
 				}
+			}
+			if err := s.refreshArtistSortNames(); err != nil {
+				log.Printf("error refreshing artist sort names: %v", err)
 			}
 			s.StopScanning()
 			clear(batchSeen)
@@ -498,7 +504,7 @@ func (s *Scanner) populateTrackAndArtists(tx *db.DB, st *State, first bool, albu
 			if err != nil {
 				return fmt.Errorf("populate album artist: %w", err)
 			}
-			albumArtists = append(albumArtists, artistRef{id: artist.ID, credit: e.ValueCredit})
+			albumArtists = append(albumArtists, artistRef{id: artist.ID, credit: e.ValueCredit, sortName: e.SortName})
 		}
 		if err := populateAlbumCredits(tx, album, db.RoleAlbumArtist, albumArtists); err != nil {
 			return fmt.Errorf("populate album credits: %w", err)
@@ -548,7 +554,7 @@ func (s *Scanner) populateTrackAndArtists(tx *db.DB, st *State, first bool, albu
 		if err != nil {
 			return fmt.Errorf("populate track artist: %w", err)
 		}
-		trackArtists = append(trackArtists, artistRef{id: artist.ID, credit: e.ValueCredit})
+		trackArtists = append(trackArtists, artistRef{id: artist.ID, credit: e.ValueCredit, sortName: e.SortName})
 	}
 	if err := populateTrackCredits(tx, track, db.RoleArtist, trackArtists); err != nil {
 		return fmt.Errorf("populate track credits: %w", err)
@@ -864,9 +870,9 @@ func populateAlbumDiscTitles(tx *db.DB, album *db.Album, discTitles map[int]stri
 func populateAlbumCredits(tx *db.DB, album *db.Album, role string, refs []artistRef) error {
 	rows := make([][]any, len(refs))
 	for i, r := range refs {
-		rows[i] = []any{r.id, role, r.credit}
+		rows[i] = []any{r.id, role, r.credit, r.sortName}
 	}
-	if err := tx.InsertBulkLeftManyRows("album_credits", []string{"album_id", "artist_id", "role", "credited_as"}, album.ID, rows); err != nil {
+	if err := tx.InsertBulkLeftManyRows("album_credits", []string{"album_id", "artist_id", "role", "credited_as", "artist_sort"}, album.ID, rows); err != nil {
 		return fmt.Errorf("insert bulk album credits: %w", err)
 	}
 	return nil
@@ -875,17 +881,18 @@ func populateAlbumCredits(tx *db.DB, album *db.Album, role string, refs []artist
 func populateTrackCredits(tx *db.DB, track *db.Track, role string, refs []artistRef) error {
 	rows := make([][]any, len(refs))
 	for i, r := range refs {
-		rows[i] = []any{r.id, role, r.credit}
+		rows[i] = []any{r.id, role, r.credit, r.sortName}
 	}
-	if err := tx.InsertBulkLeftManyRows("track_credits", []string{"track_id", "artist_id", "role", "credited_as"}, track.ID, rows); err != nil {
+	if err := tx.InsertBulkLeftManyRows("track_credits", []string{"track_id", "artist_id", "role", "credited_as", "artist_sort"}, track.ID, rows); err != nil {
 		return fmt.Errorf("insert bulk track credits: %w", err)
 	}
 	return nil
 }
 
 type artistRef struct {
-	id     int
-	credit string
+	id       int
+	credit   string
+	sortName string
 }
 
 //nolint:gochecknoglobals
@@ -1002,6 +1009,45 @@ func (s *Scanner) cleanAlbumMetadata() error {
 	numModified = int(q.RowsAffected)
 
 	return nil
+}
+
+// Resolve the current credits once per scan or watch batch. Keeping the source
+// values on credits lets removals and retags fall back to another file.
+// Prefer album credits, breaking ties deterministically across conflicting files.
+func (s *Scanner) refreshArtistSortNames() error {
+	var changes []struct {
+		ID       int
+		SortName string
+	}
+	// The artist/role indexes lack artist_sort. Scan each table sequentially
+	// instead of looking up every credit by rowid in artist order.
+	if err := s.db.Raw(`
+		WITH album AS (
+			SELECT artist_id, min(artist_sort) AS name FROM album_credits NOT INDEXED
+			WHERE artist_sort > '' GROUP BY artist_id
+		), track AS (
+			SELECT artist_id, min(artist_sort) AS name FROM track_credits NOT INDEXED
+			WHERE artist_sort > '' GROUP BY artist_id
+		)
+		SELECT artists.id, coalesce(album.name, track.name, '') AS sort_name
+		FROM artists
+		LEFT JOIN album ON album.artist_id = artists.id
+		LEFT JOIN track ON track.artist_id = artists.id
+		WHERE artists.sort_name <> coalesce(album.name, track.name, '')
+	`).Scan(&changes).Error; err != nil {
+		return err
+	}
+	if len(changes) == 0 {
+		return nil
+	}
+	return s.db.Transaction(func(tx *db.DB) error {
+		for _, c := range changes {
+			if err := tx.Exec("UPDATE artists SET sort_name=?, sort_name_u_dec=? WHERE id=?", c.SortName, decoded(c.SortName), c.ID).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (s *Scanner) cleanArtists(st *State) error {

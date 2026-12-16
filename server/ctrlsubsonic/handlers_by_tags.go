@@ -2,6 +2,7 @@
 package ctrlsubsonic
 
 import (
+	"cmp"
 	"errors"
 	"log"
 	"net/http"
@@ -23,6 +24,9 @@ import (
 	"go.senan.xyz/gonic/server/ctrlsubsonic/specid"
 )
 
+const artistOrder = `coalesce(nullif(artists.sort_name_u_dec, ''), nullif(artists.sort_name, ''),
+	nullif(artists.name_u_dec, ''), artists.name) COLLATE NOCASE, artists.name COLLATE NOCASE, artists.id`
+
 func (c *Controller) ServeGetArtists(r *http.Request) *spec.Response {
 	params := r.Context().Value(CtxParams).(params.Params)
 	user := r.Context().Value(CtxUser).(*db.User)
@@ -30,7 +34,7 @@ func (c *Controller) ServeGetArtists(r *http.Request) *spec.Response {
 	q := c.dbc.
 		Scopes(spec.LoadArtistByTags(user.ID)).
 		Joins("JOIN album_credits ON album_credits.artist_id=artists.id AND album_credits.role=?", db.RoleAlbumArtist).
-		Order("artists.name COLLATE NOCASE")
+		Order(artistOrder)
 	if m := getMusicFolder(c.musicPaths, params); m != "" {
 		q = q.
 			Joins("JOIN albums ON albums.id=album_credits.album_id").
@@ -43,7 +47,7 @@ func (c *Controller) ServeGetArtists(r *http.Request) *spec.Response {
 	indexMap := make(map[string]*spec.Index, 27)
 	resp := make([]*spec.Index, 0, 27)
 	for _, artist := range artists {
-		key := lowerUDecOrHash(artist.IndexName())
+		key := lowerUDecOrHash(cmp.Or(artist.SortNameUDec, artist.SortName, artist.NameUDec, artist.Name))
 		if _, ok := indexMap[key]; !ok {
 			indexMap[key] = &spec.Index{
 				Name:    key,
@@ -203,7 +207,7 @@ func (c *Controller) ServeGetAlbumListTwo(r *http.Request) *spec.Response {
 	switch listType {
 	case "alphabeticalByArtist":
 		q = q.Joins("JOIN artists ON artists.id=album_credits.artist_id")
-		q = q.Order("artists.name")
+		q = q.Order(artistOrder + ", albums.id")
 	case "alphabeticalByName":
 		q = q.Order("albums.tag_title")
 	case "byYear":

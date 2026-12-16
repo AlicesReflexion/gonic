@@ -97,6 +97,12 @@ in every mode, a field stored with several values (such as more than one "genre"
 
 note: `,` is a special character in the environment variable parser. if you wish to use `,` for example for splitting genres, the `,` must be escaped with `\`. for example `"delim \,"`.
 
+## artist sorting
+
+gonic uses `ALBUMARTISTSORT` (Album Artist Sort Order), then `ARTISTSORT` (Artist Sort Order) for the same artist, when indexing artists. for example, 相対性理論 with the sort name `Soutaisei Riron` appears under S and keeps its original display name. OpenSubsonic artist responses include `sortName`, which is empty when no sort tag is available.
+
+sort values follow the corresponding artist tag's multi-value setting and must match the number of names. avoid a comma delimiter because sort names often contain commas, as in `Bowie, David`. run a full scan once after upgrading to pick up sort tags on existing files.
+
 ## screenshots
 
 |                                                                                 |                                                                                 |                                                                                 |                                                                                 |                                                                                 |

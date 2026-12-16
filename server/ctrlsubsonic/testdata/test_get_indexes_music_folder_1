@@ -18,6 +18,7 @@
               "albumCount": 1,
               "musicBrainzId": "",
               "disambiguation": "",
+              "sortName": "",
               "roles": []
             }
           ]
@@ -31,6 +32,7 @@
               "albumCount": 1,
               "musicBrainzId": "",
               "disambiguation": "",
+              "sortName": "",
               "roles": []
             }
           ]

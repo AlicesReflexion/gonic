@@ -3,9 +3,11 @@ package ctrlsubsonic
 import (
 	"context"
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -16,8 +18,77 @@ import (
 	"go.senan.xyz/gonic/infocache/albuminfocache"
 	"go.senan.xyz/gonic/lastfm"
 	"go.senan.xyz/gonic/lastfm/mockclient"
+	"go.senan.xyz/gonic/mockfs"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/spec"
+	"go.senan.xyz/wrtag/tags/normtag"
 )
+
+func TestArtistSortName(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	const name = "相対性理論"
+	const sortName = "Soutaisei Riron"
+	const path = "m-0/sort/album/track.flac"
+	f.m.SetTrack(path, func(info *mockfs.TagInfo) {
+		normtag.Set(info.Tags, normtag.AlbumArtist, name)
+		normtag.Set(info.Tags, normtag.Artist, name)
+		normtag.Set(info.Tags, normtag.Album, "Sorted")
+		normtag.Set(info.Tags, "ALBUMARTISTSORT", sortName)
+		normtag.Set(info.Tags, "ARTISTSORT", "Alternate")
+	})
+	f.m.SetTrack("m-0/other/album/track.flac", func(info *mockfs.TagInfo) {
+		normtag.Set(info.Tags, normtag.Artist, "Ólafur")
+		normtag.Set(info.Tags, normtag.Album, "Untagged")
+	})
+	f.m.SetTrack("m-0/other/another/track.flac", func(info *mockfs.TagInfo) {
+		normtag.Set(info.Tags, normtag.Artist, "Edith")
+		normtag.Set(info.Tags, "ARTISTSORT", "Édith")
+	})
+	f.m.ScanAndClean()
+
+	_, req := makeHTTPMock(url.Values{}, f.admin)
+	resp := f.contr.ServeGetArtists(req)
+	require.Nil(t, resp.Error)
+	var letters []string
+	for _, group := range resp.Artists.List {
+		letters = append(letters, group.Name)
+	}
+	require.Equal(t, []string{"a", "e", "o", "s", "v"}, letters)
+	require.Equal(t, "Édith", resp.Artists.List[1].Artists[0].SortName)
+	index := resp.Artists.List[slices.Index(letters, "s")]
+	require.Len(t, index.Artists, 1)
+	artist := index.Artists[0]
+	require.Equal(t, name, artist.Name)
+	require.Equal(t, sortName, artist.SortName)
+	body, err := json.Marshal(artist)
+	require.NoError(t, err)
+	require.Contains(t, string(body), `"sortName":"Soutaisei Riron"`)
+	body, err = xml.Marshal(artist)
+	require.NoError(t, err)
+	require.Contains(t, string(body), `sortName="Soutaisei Riron"`)
+
+	_, req = makeHTTPMock(url.Values{"type": {"alphabeticalByArtist"}, "size": {"50"}}, f.admin)
+	albums := f.contr.ServeGetAlbumListTwo(req)
+	require.Nil(t, albums.Error)
+	var titles []string
+	for _, album := range albums.AlbumsTwo.List {
+		titles = append(titles, album.Title)
+	}
+	require.Greater(t, slices.Index(titles, "Sorted"), slices.Index(titles, "Untagged"))
+	require.Less(t, slices.Index(titles, "Sorted"), slices.Index(titles, "comp"))
+
+	_, req = makeHTTPMock(url.Values{"id": {artist.ID.String()}}, f.admin)
+	for _, tc := range []struct{ remove, want string }{
+		{"ALBUMARTISTSORT", "Alternate"},
+		{"ARTISTSORT", ""},
+	} {
+		f.m.SetTrack(path, func(info *mockfs.TagInfo) { delete(info.Tags, tc.remove) })
+		f.m.ScanAndClean()
+		resp := f.contr.ServeGetArtist(req)
+		require.Nil(t, resp.Error)
+		require.Equal(t, tc.want, resp.Artist.SortName)
+	}
+}
 
 func TestGetArtists(t *testing.T) {
 	t.Parallel()

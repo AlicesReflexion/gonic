@@ -13,6 +13,7 @@
           "albumCount": 1,
           "musicBrainzId": "",
           "disambiguation": "",
+          "sortName": "",
           "roles": [
             "albumartist",
             "artist"

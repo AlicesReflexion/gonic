@@ -234,6 +234,8 @@ type Artist struct {
 	ID            int    `gorm:"primary_key"`
 	Name          string `gorm:"not null; index"`
 	NameUDec      string `sql:"default: null"`
+	SortName      string `sql:"default: ''" gorm:"not null"`
+	SortNameUDec  string `sql:"default: ''" gorm:"not null"`
 	MusicBrainzID string `sql:"default: ''" gorm:"not null"`
 	ArtistStar    *ArtistStar
 	ArtistRating  *ArtistRating
@@ -242,13 +244,6 @@ type Artist struct {
 
 func (a *Artist) SID() *specid.ID {
 	return &specid.ID{Type: specid.Artist, Value: a.ID}
-}
-
-func (a *Artist) IndexName() string {
-	if len(a.NameUDec) > 0 {
-		return a.NameUDec
-	}
-	return a.Name
 }
 
 type Genre struct {
@@ -499,6 +494,7 @@ type AlbumCredit struct {
 	ArtistID   int    `gorm:"not null; unique_index:idx_album_credit; index:idx_album_credits_artist_role" sql:"default: null; type:int REFERENCES artists(id) ON DELETE CASCADE"`
 	Role       string `gorm:"not null; unique_index:idx_album_credit; index:idx_album_credits_artist_role" sql:"default: null"`
 	CreditedAs string `sql:"default: null"`
+	ArtistSort string `sql:"default: ''"`
 	Artist     *Artist
 }
 
@@ -507,6 +503,7 @@ type TrackCredit struct {
 	ArtistID   int    `gorm:"not null; unique_index:idx_track_credit; index:idx_track_credits_artist_role" sql:"default: null; type:int REFERENCES artists(id) ON DELETE CASCADE"`
 	Role       string `gorm:"not null; unique_index:idx_track_credit; index:idx_track_credits_artist_role" sql:"default: null"`
 	CreditedAs string `sql:"default: null"`
+	ArtistSort string `sql:"default: ''"`
 	Artist     *Artist
 }
 

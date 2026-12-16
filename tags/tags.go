@@ -145,12 +145,14 @@ func ReadValues(t Tags, spec *Spec, setting MultiValueSetting) []string {
 type Credited struct {
 	Value, ValueCredit string
 	MusicBrainzID      string
+	SortName           string
 }
 
 func ReadCredits(t Tags, spec *Spec, setting MultiValueSetting) []Credited {
 	source, values := read(t, spec, setting)
 	credits := readKey(t, source.KeyCredit, setting)
 	musicBrainzIDs := readKey(t, source.KeyMusicBrainzID, setting)
+	sortNames := readSortNames(t, source, setting, len(values))
 
 	out := make([]Credited, 0, len(values))
 	for i, v := range values {
@@ -158,6 +160,9 @@ func ReadCredits(t Tags, spec *Spec, setting MultiValueSetting) []Credited {
 			continue
 		}
 		e := Credited{Value: v}
+		if sortNames != nil {
+			e.SortName = sortNames[i]
+		}
 		if len(credits) == len(values) && credits[i] != v {
 			e.ValueCredit = credits[i]
 		}
@@ -167,6 +172,36 @@ func ReadCredits(t Tags, spec *Spec, setting MultiValueSetting) []Credited {
 		out = append(out, e)
 	}
 	return out
+}
+
+func readSortNames(t Tags, source Source, setting MultiValueSetting, count int) []string {
+	var keys []string
+	switch source.Key {
+	case normtag.AlbumArtists, normtag.AlbumArtist:
+		keys = []string{"ALBUMARTISTSORT", "ALBUM_ARTIST_SORT", "ALBUMARTIST_SORT", "SORT_ALBUM_ARTIST", "TSO2"}
+	case normtag.Artists, normtag.Artist:
+		keys = []string{"ARTISTSORT", "ARTIST_SORT", "ARTIST-SORT", "SORT_ARTIST", "TSOP"}
+	default:
+		return nil
+	}
+	// TagLib uses the first spelling. Check ffprobe aliases in a single
+	// pass on a miss, without normalizing the whole map for each alias.
+	raw := t[keys[0]]
+	if raw == nil {
+		for k, values := range t {
+			for i, key := range keys {
+				if strings.EqualFold(k, key) {
+					raw, keys = values, keys[:i]
+					break
+				}
+			}
+		}
+	}
+	// A joined sort string cannot be assigned to individual artists.
+	if names := splitValues(raw, setting); len(names) == count {
+		return names
+	}
+	return nil
 }
 
 func MusicBrainzID(s string) string {
@@ -209,8 +244,12 @@ func readKey(t Tags, key string, setting MultiValueSetting) []string {
 	if key == "" {
 		return nil
 	}
+	return splitValues(normtag.Values(t, key), setting)
+}
+
+func splitValues(raw []string, setting MultiValueSetting) []string {
 	var values []string
-	for _, v := range normtag.Values(t, key) {
+	for _, v := range raw {
 		var parts = []string{v}
 		if setting.Mode == Delim {
 			parts = strings.Split(v, setting.Delim)

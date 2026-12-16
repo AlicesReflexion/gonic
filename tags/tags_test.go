@@ -27,6 +27,31 @@ func TestReadCredits(t *testing.T) {
 		want    []Credited
 	}{
 		{
+			"multi album artist sort", AlbumArtist, multi,
+			Tags{normtag.AlbumArtists: {"A", "B"}, "ALBUMARTISTSORT": {" Alpha ", "Beta"}},
+			[]Credited{{Value: "A", SortName: "Alpha"}, {Value: "B", SortName: "Beta"}},
+		},
+		{
+			"joined sort cannot be paired", Artist, multi,
+			Tags{normtag.Artists: {"A", "B"}, "ARTISTSORT": {"Alpha & Beta"}},
+			[]Credited{{Value: "A"}, {Value: "B"}},
+		},
+		{
+			"delimited artist sort", Artist, delim(";"),
+			Tags{normtag.Artist: {"A; B"}, "artist_sort": {"Alpha, A; Beta, B"}},
+			[]Credited{{Value: "A", SortName: "Alpha, A"}, {Value: "B", SortName: "Beta, B"}},
+		},
+		{
+			"ffprobe ID3 artist sort", Artist, none,
+			Tags{normtag.Artist: {"A"}, "artist-sort": {"Alpha"}},
+			[]Credited{{Value: "A", SortName: "Alpha"}},
+		},
+		{
+			"fallback album artist uses artist sort", AlbumArtist, none,
+			Tags{normtag.Artist: {"A"}, "ARTISTSORT": {"Alpha"}},
+			[]Credited{{Value: "A", SortName: "Alpha"}},
+		},
+		{
 			"none joined name has no mbid", Artist, none,
 			Tags{normtag.Artist: {"A × B"}, normtag.ArtistCredit: {"A with B"}, normtag.Artists: {"A", "B"}, normtag.MusicBrainzArtistID: {idA, idB}},
 			[]Credited{{Value: "A × B", ValueCredit: "A with B"}},

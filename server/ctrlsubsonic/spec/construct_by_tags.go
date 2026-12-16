@@ -255,6 +255,7 @@ func NewArtistByTags(a *ArtistRow) *Artist {
 	r := &Artist{
 		ID:            a.SID(),
 		Name:          a.Name,
+		SortName:      a.SortName,
 		AlbumCount:    a.AlbumCount,
 		MusicBrainzID: a.MusicBrainzID,
 		Roles:         roles,
