@@ -37,9 +37,6 @@ var (
 // IgnoreMarker excludes the directory where it is placed and all subdirectories from scanning
 const IgnoreMarker = ".gonicignore"
 
-// AnimatedCoverName is reserved for album artwork, even with MP4-capable tag readers.
-const AnimatedCoverName = "cover.mp4"
-
 type Scanner struct {
 	db                 *db.DB
 	musicDirs          []string
@@ -300,6 +297,7 @@ func (s *Scanner) scanDir(st *State, absPath string) error {
 
 	var trackPaths []string
 	var cover string
+	var animatedCover fs.FileInfo
 	for _, item := range items {
 		absPath := filepath.Join(absPath, item.Name())
 		if s.excludePattern != nil && s.excludePattern.MatchString(absPath) {
@@ -315,7 +313,13 @@ func (s *Scanner) scanDir(st *State, absPath string) error {
 			continue
 		}
 
-		if item.Name() == AnimatedCoverName {
+		if IsAnimatedCover(item.Name()) {
+			// Prefer the exact spelling when multiple case variants exist.
+			if animatedCover == nil || item.Name() == animatedCoverName {
+				if info, err := item.Info(); err == nil && info.Mode().IsRegular() {
+					animatedCover = info
+				}
+			}
 			continue
 		}
 		if coverparse.IsCover(item.Name()) {
@@ -338,7 +342,10 @@ func (s *Scanner) scanDir(st *State, absPath string) error {
 
 	dir, basename := filepath.Split(relPath)
 	var album db.Album
-	if err := populateAlbumBasics(s.db, musicDir, &parent, &album, dir, basename, cover); err != nil {
+	if len(trackPaths) == 0 {
+		animatedCover = nil
+	}
+	if err := populateAlbumBasics(s.db, musicDir, &parent, &album, dir, basename, cover, animatedCover); err != nil {
 		return fmt.Errorf("populate album basics: %w", err)
 	}
 
@@ -640,13 +647,18 @@ func populateAlbum(tx *db.DB, album *db.Album, trags map[string][]string, modTim
 	return nil
 }
 
-func populateAlbumBasics(tx *db.DB, musicDir string, parent, album *db.Album, dir, basename string, cover string) error {
+func populateAlbumBasics(tx *db.DB, musicDir string, parent, album *db.Album, dir, basename, cover string, animatedCover fs.FileInfo) error {
 	if err := tx.Where("root_dir=? AND left_path=? AND right_path=?", musicDir, dir, basename).First(album).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return fmt.Errorf("find album: %w", err)
 	}
 
+	var name, version string
+	if animatedCover != nil {
+		name, version = animatedCover.Name(), AnimatedCoverVersion(animatedCover)
+	}
+	animatedChanged := album.AnimatedCover != name || album.AnimatedCoverVersion != version
 	// see if we can save ourselves from an extra write if it's found and nothing has changed
-	if album.ID != 0 && album.Cover == cover && album.ParentID == parent.ID {
+	if album.ID != 0 && album.Cover == cover && album.ParentID == parent.ID && !animatedChanged {
 		return nil
 	}
 
@@ -654,6 +666,13 @@ func populateAlbumBasics(tx *db.DB, musicDir string, parent, album *db.Album, di
 	album.LeftPath = dir
 	album.RightPath = basename
 	album.Cover = cover
+	if animatedChanged {
+		album.AnimatedCover, album.AnimatedCoverVersion = name, version
+		album.AnimatedCoverWidth, album.AnimatedCoverHeight = 0, 0
+		if animatedCover != nil {
+			album.AnimatedCoverWidth, album.AnimatedCoverHeight = animatedCoverDimensions(filepath.Join(musicDir, dir, basename, name), animatedCover)
+		}
+	}
 	album.RightPathUDec = decoded(basename)
 	album.ParentID = parent.ID
 

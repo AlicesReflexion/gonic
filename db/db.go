@@ -415,6 +415,10 @@ type Album struct {
 	RootDir              string         `gorm:"unique_index:idx_album_abs_path" sql:"default: null"`
 	Genres               []*Genre       `gorm:"many2many:album_genres"`
 	Cover                string         `sql:"default: null"`
+	AnimatedCover        string         `sql:"default: null"`
+	AnimatedCoverVersion string         `sql:"default: null"`
+	AnimatedCoverWidth   int            `sql:"default: null"`
+	AnimatedCoverHeight  int            `sql:"default: null"`
 	EmbeddedCoverTrackID *int           `sql:"default: null; type:int REFERENCES tracks(id) ON DELETE SET NULL"`
 	Credits              []*AlbumCredit `gorm:"foreignkey:album_id"`
 	TagTitle             string         `sql:"default: null"`

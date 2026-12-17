@@ -112,6 +112,7 @@ func (db *DB) Migrate(ctx MigrationContext) error {
 		construct(ctx, "202612051200", migrateClearInvalidMusicBrainzIDs),
 		construct(ctx, "202612111200", migrateAddListSortIndexes),
 		construct(ctx, "202612161200", migrateArtistSortNames),
+		construct(ctx, "202612171200", migrateAlbumAnimatedCover),
 	}
 
 	return gormigrate.
@@ -1178,6 +1179,10 @@ func migrateClearInvalidMusicBrainzIDs(tx *gorm.DB, _ MigrationContext) error {
 
 func migrateArtistSortNames(tx *gorm.DB, _ MigrationContext) error {
 	return tx.AutoMigrate(Artist{}, AlbumCredit{}, TrackCredit{}).Error
+}
+
+func migrateAlbumAnimatedCover(tx *gorm.DB, _ MigrationContext) error {
+	return tx.AutoMigrate(Album{}).Error
 }
 
 func migrateAddListSortIndexes(tx *gorm.DB, _ MigrationContext) error {
