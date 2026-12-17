@@ -526,11 +526,12 @@ func readAlbumDir(root *os.Root, relDir string) ([]os.DirEntry, error) {
 // file. Every component is Lstat'ed so no symlink is ever traversed or opened, and the opened file
 // must be the same file as the final Lstat, so a component swapped for a symlink in between is refused
 func openNoFollow(root *os.Root, segs []string, wantDir bool) (*os.File, os.FileInfo, error) {
-	name := "."
-	leaf, err := root.Lstat(name)
-	if err != nil {
-		return nil, nil, err
+	if len(segs) == 0 {
+		segs = []string{"."}
 	}
+	var name string
+	var leaf os.FileInfo
+	var err error
 	for i := range segs {
 		name = filepath.Join(segs[:i+1]...)
 		leaf, err = root.Lstat(name)

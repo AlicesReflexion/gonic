@@ -49,8 +49,8 @@ func (c *Controller) ServeGetAnimatedCoverArt(w http.ResponseWriter, r *http.Req
 	if err != nil {
 		return notFound()
 	}
-	defer root.Close()
 	file, info, err := openNoFollow(root, []string{album.AnimatedCover}, false)
+	root.Close() // the file can outlive its directory for the duration of the stream
 	if err != nil {
 		return notFound()
 	}
