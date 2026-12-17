@@ -38,11 +38,14 @@ func TestAnimatedCoverScan(t *testing.T) {
 	}
 	track := func(w, h uint16) []byte {
 		header := make([]byte, 84)
+		// A 90 degree display rotation makes the landscape frame portrait.
+		binary.BigEndian.PutUint32(header[44:], 1<<16)
+		binary.BigEndian.PutUint32(header[52:], 0xffff0000)
 		binary.BigEndian.PutUint16(header[76:], w)
 		binary.BigEndian.PutUint16(header[80:], h)
 		return box("trak", box("tkhd", header))
 	}
-	video := append(box("mdat", make([]byte, 64)), box("moov", append(track(0, 0), track(900, 1200)...))...)
+	video := append(box("mdat", make([]byte, 64)), box("moov", append(track(0, 0), track(1200, 900)...))...)
 	require.NoError(t, os.WriteFile(path, video, 0o600))
 	a = scan()
 	require.Equal(t, "cover.mp4", a.AnimatedCover)
@@ -74,4 +77,20 @@ func TestAnimatedCoverNameAndExclusion(t *testing.T) {
 	require.NoError(t, m.DB().Where("animated_cover_version <> ''").Find(&albums).Error)
 	require.Len(t, albums, 1)
 	require.Equal(t, "Cover.MP4", albums[0].AnimatedCover)
+}
+
+func TestAnimatedCoverSymlinks(t *testing.T) {
+	t.Parallel()
+	m := mockfs.New(t)
+	m.SetTrack("album/song.flac", func(*mockfs.TagInfo) {})
+	m.AddCover("album/cover.mp4")
+	m.SetTrack("other/song.flac", func(*mockfs.TagInfo) {})
+	source := filepath.Join(m.TmpDir(), "album", "cover.mp4")
+	if err := os.Symlink(source, filepath.Join(m.TmpDir(), "other", "cover.mp4")); err != nil {
+		t.Skipf("can't create symlinks here: %v", err)
+	}
+	m.ScanAndClean()
+	var other db.Album
+	require.NoError(t, m.DB().Where("right_path=?", "other").First(&other).Error)
+	require.Empty(t, other.AnimatedCover)
 }

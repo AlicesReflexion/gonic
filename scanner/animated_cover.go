@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/djherbis/times"
@@ -16,6 +17,23 @@ const animatedCoverName = "cover.mp4"
 // IsAnimatedCover reserves the same filename for artwork across tag readers and albumFiles.
 func IsAnimatedCover(name string) bool {
 	return strings.EqualFold(name, animatedCoverName)
+}
+
+// The artwork endpoint, like albumFiles, refuses symlinks below the configured
+// music root. Don't advertise a video in a folder it can't open.
+func (s *Scanner) animatedCoverDirAllowed(musicDir, rel string) bool {
+	if !filepath.IsLocal(rel) {
+		return false
+	}
+	for rel != "." {
+		dir := filepath.Join(musicDir, rel)
+		info, err := os.Lstat(dir)
+		if err != nil || !info.IsDir() || s.IsExcluded(dir) {
+			return false
+		}
+		rel = filepath.Dir(rel)
+	}
+	return true
 }
 
 // AnimatedCoverVersion lets the scanner and the streaming handler agree on the
@@ -79,15 +97,24 @@ func mp4Dimensions(r io.ReaderAt, size int64) (int, int) {
 				}
 				continue
 			}
-			// Both versions of tkhd end in 16.16 fixed-point display dimensions.
-			// Audio tracks have zero dimensions.
+			// Both tkhd versions end in a display matrix followed by 16.16
+			// dimensions. Audio tracks have zero dimensions.
 			if start-body == 84 || start-body == 96 {
-				if _, err := r.ReadAt(buf[:8], start-8); err == nil {
-					w, h := binary.BigEndian.Uint16(buf[:2]), binary.BigEndian.Uint16(buf[4:6])
-					if w > 0 && h > 0 {
-						return int(w), int(h)
-					}
+				var display [44]byte
+				if _, err := r.ReadAt(display[:], start-44); err != nil {
+					continue
 				}
+				be := binary.BigEndian
+				w, h := be.Uint16(display[36:]), be.Uint16(display[40:])
+				if w == 0 || h == 0 {
+					continue
+				}
+				// Quarter turns exchange the horizontal and vertical axes.
+				if be.Uint32(display[:]) == 0 && be.Uint32(display[16:]) == 0 &&
+					be.Uint32(display[4:]) != 0 && be.Uint32(display[12:]) != 0 {
+					w, h = h, w
+				}
+				return int(w), int(h)
 			}
 		}
 		return 0, 0

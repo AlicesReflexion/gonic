@@ -342,7 +342,7 @@ func (s *Scanner) scanDir(st *State, absPath string) error {
 
 	dir, basename := filepath.Split(relPath)
 	var album db.Album
-	if len(trackPaths) == 0 {
+	if len(trackPaths) == 0 || (animatedCover != nil && !s.animatedCoverDirAllowed(musicDir, relPath)) {
 		animatedCover = nil
 	}
 	if err := populateAlbumBasics(s.db, musicDir, &parent, &album, dir, basename, cover, animatedCover); err != nil {
