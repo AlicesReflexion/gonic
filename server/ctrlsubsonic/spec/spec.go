@@ -198,6 +198,8 @@ type Album struct {
 	IsDir    bool       `xml:"isDir,attr,omitempty"    json:"isDir,omitempty"`
 	CoverID  *specid.ID `xml:"coverArt,attr,omitempty" json:"coverArt,omitempty"`
 
+	AnimatedCoverArt []AnimatedCoverArt `xml:"animatedCoverArt,omitempty" json:"animatedCoverArt,omitempty"`
+
 	Name       string        `xml:"name,attr"              json:"name"`
 	TrackCount int           `xml:"songCount,attr"         json:"songCount"`
 	Duration   int           `xml:"duration,attr"          json:"duration"`
@@ -256,6 +258,8 @@ type TrackChild struct {
 
 	AlbumArtists       []*ArtistRef `xml:"albumArtists"            json:"albumArtists"`
 	AlbumDisplayArtist string       `xml:"displayAlbumArtist,attr" json:"displayAlbumArtist"`
+
+	AnimatedCoverArt []AnimatedCoverArt `xml:"animatedCoverArt,omitempty" json:"animatedCoverArt,omitempty"`
 
 	Contributors    []*Contributor `xml:"contributors"            json:"contributors"`
 	DisplayComposer string         `xml:"displayComposer,attr"    json:"displayComposer"`

@@ -51,6 +51,7 @@ func (c *Controller) ServeGetOpenSubsonicExtensions(_ *http.Request) *spec.Respo
 		{Name: "songLyrics", Versions: []int{1}},
 		{Name: "topSongsByArtistId", Versions: []int{1}},
 		{Name: "transcoding", Versions: []int{1}},
+		{Name: "animatedCoverArt", Versions: []int{1}},
 	}
 	if enabled, err := c.albumFilesEnabled(); err != nil {
 		log.Printf("error getting album files setting: %v", err)

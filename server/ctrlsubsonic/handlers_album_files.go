@@ -204,6 +204,27 @@ type albumFilesDir struct {
 	childAlbums map[string]struct{} // slash separated paths relative to the album of descendant albums with tracks
 }
 
+// albumDir checks the configured root and album path without enumerating any
+// tracks or subfolders. Animated artwork only needs the album directory.
+func (c *Controller) albumDir(album *db.Album) (*albumFilesDir, error) {
+	albumRel := filepath.Join(album.LeftPath, album.RightPath)
+	albumSegs, ok := splitOSRelPath(albumRel)
+	if album.RootDir == "" || !ok {
+		return nil, errAlbumFileNotFound
+	}
+	if !c.isMusicPath(album.RootDir) {
+		// a music directory removed from the config must never serve files, even before a rescan
+		return nil, errAlbumNotAllowed
+	}
+	return &albumFilesDir{
+		album:     album,
+		albumSegs: albumSegs,
+		dir:       filepath.Join(album.RootDir, albumRel),
+		scanner:   c.scanner,
+		isAudio:   c.isAudioFile,
+	}, nil
+}
+
 func (c *Controller) loadAlbumFilesDir(albumID int) (*albumFilesDir, error) {
 	var album db.Album
 	if err := c.dbc.First(&album, albumID).Error; err != nil {
@@ -222,14 +243,9 @@ func (c *Controller) loadAlbumFilesDir(albumID int) (*albumFilesDir, error) {
 		return nil, errAlbumFileNotFound
 	}
 
-	albumRel := filepath.Join(album.LeftPath, album.RightPath)
-	albumSegs, ok := splitOSRelPath(albumRel)
-	if album.RootDir == "" || !ok {
-		return nil, errAlbumFileNotFound
-	}
-	if !c.isMusicPath(album.RootDir) {
-		// a music directory removed from the config must never serve files, even before a rescan
-		return nil, errAlbumNotAllowed
+	af, err := c.albumDir(&album)
+	if err != nil {
+		return nil, err
 	}
 
 	// descendant albums with tracks, as deep as we list, are skipped wherever they are found
@@ -254,18 +270,12 @@ func (c *Controller) loadAlbumFilesDir(albumID int) (*albumFilesDir, error) {
 		return nil, fmt.Errorf("find descendant albums: %w", err)
 	}
 
-	af := &albumFilesDir{
-		album:       &album,
-		albumSegs:   albumSegs,
-		dir:         filepath.Join(album.RootDir, albumRel),
-		scanner:     c.scanner,
-		isAudio:     c.isAudioFile,
-		trackStems:  make(map[string]struct{}, len(trackFilenames)),
-		childAlbums: make(map[string]struct{}, len(descendants)),
-	}
+	af.trackStems = make(map[string]struct{}, len(trackFilenames))
+	af.childAlbums = make(map[string]struct{}, len(descendants))
 	for _, name := range trackFilenames {
 		af.trackStems[strings.ToLower(fileStem(name))] = struct{}{}
 	}
+	albumRel := filepath.Join(album.LeftPath, album.RightPath)
 	for _, d := range descendants {
 		rel, err := filepath.Rel(albumRel, filepath.Join(d.LeftPath, d.RightPath))
 		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {

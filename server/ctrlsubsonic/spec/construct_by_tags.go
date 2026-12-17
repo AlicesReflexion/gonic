@@ -65,6 +65,7 @@ func NewAlbumByTags(a *AlbumRow, credits []*db.AlbumCredit) *Album {
 		RecordLabels:  []*RecordLabel{},
 		DiscTitles:    []*DiscTitle{},
 	}
+	ret.AnimatedCoverArt = animatedCoverArt(&a.Album)
 	if a.Cover != "" {
 		ret.CoverID = a.SID()
 	} else if a.EmbeddedCoverTrackID != nil {
@@ -150,6 +151,7 @@ func NewTrackByTags(client string, t *TrackRow, album *db.Album) *TrackChild {
 		Year:               t.TagYear,
 	}
 
+	ret.AnimatedCoverArt = animatedCoverArt(album)
 	switch {
 	case t.HasEmbeddedCover:
 		ret.CoverID = t.SID()

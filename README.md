@@ -21,6 +21,7 @@
 - artist similarities and biographies from the last.fm api
 - support for multi valued tags like albumartists and genres ([see more](#multi-valued-tags-v016))
 - serving supplementary album files (booklets, scans, cues, logs) via the `albumFiles` opensubsonic extension ([see more](#album-supplementary-files))
+- animated album covers via the proposed `animatedCoverArt` opensubsonic extension ([see more](#animated-album-covers))
 - a web interface for configuration (set up last.fm, manage users, start scans, etc.)
 - support for the [album-artist](https://mkoby.com/2007/02/18/artist-versus-album-artist/) tag, to not clutter your artist list with compilation album appearances
 - written in [go](https://golang.org/), so lightweight and suitable for a raspberry pi, etc. (see ARM images below)
@@ -190,6 +191,12 @@ $ touch "/path/to/music/Alan Vega/(1980) Alan Vega [MP3]/.gonicignore"
 ```
 
 for excluding by name across the whole library, see the `-exclude-pattern` option.
+
+## animated album covers
+
+put `cover.mp4` next to the album's tracks and run a normal library scan. keep your still cover for clients that use `getCoverArt`. the filename is case insensitive, with `cover.mp4` preferred if several spellings exist. gonic skips symlinks below the configured music directory and respects `.gonicignore` and `-exclude-pattern`.
+
+gonic advertises [`animatedCoverArt` v1](https://github.com/opensubsonic/opensubsonic.github.io/discussions/273). albums and songs with a video include an `animatedCoverArt` array. use its `id` with `getAnimatedCoverArt?id=<id>` to stream the original `video/mp4` with HTTP byte ranges. gonic reads display dimensions from the MP4 header when available and assumes a square cover otherwise. rescan after replacing or removing the video to refresh the metadata.
 
 ## album supplementary files
 

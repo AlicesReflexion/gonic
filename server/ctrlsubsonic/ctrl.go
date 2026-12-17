@@ -155,6 +155,7 @@ func New(dbc *db.DB, userCache *db.UserCache, scannr *scanner.Scanner, scanNonAd
 
 	// raw
 	c.Handle("/getCoverArt", chainRaw(respRaw(c.ServeGetCoverArt)))
+	c.Handle("/getAnimatedCoverArt", chainRaw(respRaw(c.ServeGetAnimatedCoverArt)))
 	c.Handle("/stream", chainRaw(respRaw(c.ServeStream)))
 	c.Handle("/download", chainRaw(respRaw(c.ServeStream)))
 	c.Handle("/getAvatar", chainRaw(respRaw(c.ServeGetAvatar)))
