@@ -198,6 +198,6 @@ gonic implements the `albumFiles` (v1) opensubsonic extension, serving the files
 - `getAlbumFiles?id=<albumId>` lists an album folder's files, each with an opaque download token
 - `downloadAlbumFile?token=<token>` downloads a file as an attachment
 
-files are found up to 3 subfolders deep (at most 50). audio files, lyrics (`.lrc` and `.txt` files matching a track), the album cover, hidden and system files, symlinks, nested albums, and anything matched by `.gonicignore` or `-exclude-pattern` are skipped. note the example `-exclude-pattern` above excludes `[sS]cans` and `[aA]rtwork` folders.
+files are found up to 3 subfolders deep (at most 50). audio files, lyrics (`.lrc` and `.txt` files matching a track), the album cover, `cover.mp4`, hidden and system files, symlinks, nested albums, and anything matched by `.gonicignore` or `-exclude-pattern` are skipped. note the example `-exclude-pattern` above excludes `[sS]cans` and `[aA]rtwork` folders.
 
 to turn it off, tick `disable album supplementary file downloads` under `album files` on the web interface home page. this stops advertising the extension and blocks both endpoints, without affecting track `/download`.

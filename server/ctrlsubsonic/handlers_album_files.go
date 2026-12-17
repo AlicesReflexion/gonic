@@ -372,7 +372,7 @@ func (af *albumFilesDir) dirAllowed(albumRoot *os.Root, relPath string, depth in
 func (af *albumFilesDir) fileAllowed(relPath string, depth int) bool {
 	name := path.Base(relPath)
 	absPath := af.absPath(relPath)
-	if isSystemName(name) || af.scanner.IsExcluded(absPath) {
+	if isSystemName(name) || strings.EqualFold(name, scanner.AnimatedCoverName) || af.scanner.IsExcluded(absPath) {
 		return false
 	}
 	ext := strings.ToLower(filepath.Ext(name))

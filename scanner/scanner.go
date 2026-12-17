@@ -37,6 +37,9 @@ var (
 // IgnoreMarker excludes the directory where it is placed and all subdirectories from scanning
 const IgnoreMarker = ".gonicignore"
 
+// AnimatedCoverName is reserved for album artwork, even with MP4-capable tag readers.
+const AnimatedCoverName = "cover.mp4"
+
 type Scanner struct {
 	db                 *db.DB
 	musicDirs          []string
@@ -312,6 +315,9 @@ func (s *Scanner) scanDir(st *State, absPath string) error {
 			continue
 		}
 
+		if item.Name() == AnimatedCoverName {
+			continue
+		}
 		if coverparse.IsCover(item.Name()) {
 			cover = coverparse.BestBetween(cover, item.Name())
 			continue

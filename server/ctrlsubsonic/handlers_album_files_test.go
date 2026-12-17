@@ -385,6 +385,17 @@ func TestAlbumFilesDenylist(t *testing.T) {
 	}, f.names(t))
 }
 
+func TestAlbumFilesExcludeAnimatedCovers(t *testing.T) {
+	t.Parallel()
+	files := []string{"cover.mp4", "art/cover.mp4", "extra/Cover.MP4"}
+	f := newAlbumFilesFixture(t, "", files...)
+	require.Empty(t, f.names(t))
+	for _, name := range files {
+		token := encodeAlbumFileToken(f.contr.albumFileKey, f.album.ID, name)
+		requireSubsonicError(t, f.download(t, f.admin, token, nil).Body.String(), 70)
+	}
+}
+
 func TestAlbumFilesTagReaderAudio(t *testing.T) {
 	t.Parallel()
 	f := newAlbumFilesFixture(t, "", "booklet.pdf", "weird.xyzaudio")
