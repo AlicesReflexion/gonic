@@ -94,6 +94,7 @@ func TestAnimatedCoverArt(t *testing.T) {
 	require.Equal(t, http.StatusOK, rr.Code)
 	require.Equal(t, video, rr.Body.String())
 	require.Equal(t, "video/mp4", rr.Header().Get("Content-Type"))
+	require.Equal(t, "private, max-age=1209600, immutable", rr.Header().Get("Cache-Control"))
 	require.Equal(t, "bytes", rr.Header().Get("Accept-Ranges"))
 	require.NotEmpty(t, rr.Header().Get("ETag"))
 	require.Equal(t, http.StatusNotModified, serve(endpoint, id, http.Header{"If-None-Match": {rr.Header().Get("ETag")}}).Code)

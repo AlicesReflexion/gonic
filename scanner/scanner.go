@@ -989,7 +989,7 @@ func (s *Scanner) cleanAlbumMetadata() error {
 	err := s.db.
 		Model(db.Album{}).
 		Where("id NOT IN ?", subTracks).
-		Where("tag_title != '' OR tag_album_artist != ''").
+		Where("tag_title != '' OR tag_album_artist != '' OR animated_cover_version != ''").
 		Pluck("id", &emptyAlbumIDs).
 		Error
 	if err != nil {
@@ -1026,6 +1026,10 @@ func (s *Scanner) cleanAlbumMetadata() error {
 			"tag_compilation":         0,
 			"tag_release_type":        "",
 			"embedded_cover_track_id": nil,
+			"animated_cover":          nil,
+			"animated_cover_version":  nil,
+			"animated_cover_width":    nil,
+			"animated_cover_height":   nil,
 		})
 	if err := q.Error; err != nil {
 		return err

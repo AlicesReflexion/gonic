@@ -61,6 +61,7 @@ func (c *Controller) ServeGetAnimatedCoverArt(w http.ResponseWriter, r *http.Req
 	}
 
 	w.Header().Set("Content-Type", spec.AnimatedCoverType)
+	w.Header().Set("Cache-Control", "private, max-age=1209600, immutable")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("ETag", strconv.Quote(rawID))
 	http.ServeContent(w, r, album.AnimatedCover, info.ModTime(), file)

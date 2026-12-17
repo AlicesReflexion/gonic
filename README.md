@@ -196,7 +196,9 @@ for excluding by name across the whole library, see the `-exclude-pattern` optio
 
 put `cover.mp4` next to the album's tracks and run a normal library scan. keep your still cover for clients that use `getCoverArt`. the filename is case insensitive, with `cover.mp4` preferred if several spellings exist. gonic skips symlinks below the configured music directory and respects `.gonicignore` and `-exclude-pattern`.
 
-gonic advertises [`animatedCoverArt` v1](https://github.com/opensubsonic/opensubsonic.github.io/discussions/273). albums and songs with a video include an `animatedCoverArt` array. use its `id` with `getAnimatedCoverArt?id=<id>` to stream the original `video/mp4` with HTTP byte ranges. gonic reads display dimensions from the MP4 header when available and assumes a square cover otherwise. rescan after replacing or removing the video to refresh the metadata.
+gonic advertises [`animatedCoverArt` v1](https://github.com/opensubsonic/opensubsonic.github.io/discussions/273). albums and songs with a video include an `animatedCoverArt` array. use its `id` with `getAnimatedCoverArt?id=<id>` to stream the original `video/mp4` with HTTP byte ranges. gonic reads display dimensions from the MP4 header when available and assumes a square cover otherwise.
+
+clients can cache videos by id. rescan after changing or removing a video to refresh its id. on systems that track file change time, even a permissions change can invalidate the old id.
 
 ## album supplementary files
 

@@ -79,6 +79,18 @@ func TestAnimatedCoverNameAndExclusion(t *testing.T) {
 	require.Equal(t, "Cover.MP4", albums[0].AnimatedCover)
 }
 
+func TestAnimatedCoverWithoutIndexedTracks(t *testing.T) {
+	t.Parallel()
+	m := mockfs.New(t)
+	m.SetTrack("album/broken.flac", func(info *mockfs.TagInfo) { info.Error = os.ErrInvalid })
+	m.AddCover("album/cover.mp4")
+	_, err := m.ScanAndCleanErr()
+	require.Error(t, err)
+	var album db.Album
+	require.NoError(t, m.DB().Where("right_path=?", "album").First(&album).Error)
+	require.Empty(t, album.AnimatedCoverVersion)
+}
+
 func TestAnimatedCoverSymlinks(t *testing.T) {
 	t.Parallel()
 	m := mockfs.New(t)
