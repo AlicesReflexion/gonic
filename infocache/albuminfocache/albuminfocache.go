@@ -487,17 +487,12 @@ func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.Album
 
 	release := musicBrainzRelease(ctx, a.mbClient, mbid)
 	if release != nil {
-		var parts []string
-		if release.ReleaseGroup != nil && release.ReleaseGroup.Disambiguation != "" {
-			parts = append(parts, release.ReleaseGroup.Disambiguation)
-		}
-		if release.Disambiguation != "" {
-			parts = append(parts, release.Disambiguation)
-		}
-
+		// Only the release group's disambiguation describes the album itself
+		// ("Blue Album"). The release's describes the tagged edition
+		// ("24bit/96kHz", "explicit", "deluxe edition"), which isn't album notes.
 		albumInfo.MusicBrainzDisambiguation = ""
-		if len(parts) > 0 {
-			albumInfo.MusicBrainzDisambiguation = strings.Join(parts, ", ")
+		if release.ReleaseGroup != nil {
+			albumInfo.MusicBrainzDisambiguation = strings.TrimSpace(release.ReleaseGroup.Disambiguation)
 		}
 	}
 

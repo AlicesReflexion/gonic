@@ -268,8 +268,9 @@ func TestLookupErrorClassificationMBPreservationAndEmptyTags(t *testing.T) {
 	_, getErr := cache1.Get(context.Background(), albums[0].ID)
 	require.Error(t, getErr)
 
-	// 2) Transient Last.fm HTTP 500 WITH a successful MusicBrainz release persists MB
-	// disambiguation without advancing UpdatedAt to fresh, and GetOrLookup still degrades to it.
+	// 2) Transient Last.fm HTTP 500 WITH a successful MusicBrainz release persists the release
+	// group's disambiguation (not the release's) without advancing UpdatedAt to fresh, and
+	// GetOrLookup still degrades to it.
 	const mbid = "11111111-1111-1111-1111-111111111111"
 	albums[1].TagBrainzID = mbid
 	require.NoError(t, m.DB().Save(&albums[1]).Error)
@@ -282,7 +283,7 @@ func TestLookupErrorClassificationMBPreservationAndEmptyTags(t *testing.T) {
 
 	mbSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"id":"11111111-1111-1111-1111-111111111111","disambiguation":"deluxe edition"}`)
+		fmt.Fprint(w, `{"id":"11111111-1111-1111-1111-111111111111","disambiguation":"24bit/96kHz","release-group":{"id":"rg","disambiguation":"Blue Album"}}`)
 	}))
 	t.Cleanup(mbSrv.Close)
 	mbClient := musicbrainz.NewClient("agent")
@@ -303,14 +304,14 @@ func TestLookupErrorClassificationMBPreservationAndEmptyTags(t *testing.T) {
 	stored, err := cache2.Get(context.Background(), albums[1].ID)
 	require.NoError(t, err)
 	require.Equal(t, "PreservedGenre", stored.LastFMGenres)
-	require.Equal(t, "deluxe edition", stored.MusicBrainzDisambiguation)
+	require.Equal(t, "Blue Album", stored.MusicBrainzDisambiguation)
 	require.True(t, time.Since(stored.UpdatedAt) > keepFor)
 
 	// GetOrLookup degrades gracefully to the stored row on transient upstream failure.
 	fallback, err := cache2.GetOrLookup(context.Background(), albums[1].ID)
 	require.NoError(t, err)
 	require.Equal(t, "PreservedGenre", fallback.LastFMGenres)
-	require.Equal(t, "deluxe edition", fallback.MusicBrainzDisambiguation)
+	require.Equal(t, "Blue Album", fallback.MusicBrainzDisambiguation)
 
 	// 3) Permanent Last.fm XML error (code 6 "Album not found") negative-caches for 30 days.
 	notFoundClient := lastfm.NewClientCustom(
@@ -416,7 +417,7 @@ func TestUnconfiguredToConfiguredAndGetOrLookupBackoff(t *testing.T) {
 	mbSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mbCalls.Add(1)
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"id":"33333333-3333-3333-3333-333333333333","disambiguation":"remaster"}`)
+		fmt.Fprint(w, `{"id":"33333333-3333-3333-3333-333333333333","release-group":{"id":"rg","disambiguation":"remaster"}}`)
 	}))
 	t.Cleanup(mbSrv.Close)
 	mbClient := musicbrainz.NewClient("agent")
@@ -473,7 +474,7 @@ func TestUnconfiguredToConfiguredAndGetOrLookupBackoff(t *testing.T) {
 		// Simulate credentials being configured while MusicBrainz lookup is in flight.
 		raceConfigured.Store(true)
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"id":"33333333-3333-3333-3333-333333333333","disambiguation":"raced"}`)
+		fmt.Fprint(w, `{"id":"33333333-3333-3333-3333-333333333333","release-group":{"id":"rg","disambiguation":"raced"}}`)
 	}))
 	t.Cleanup(mbRaceSrv.Close)
 	mbRaceClient := musicbrainz.NewClient("agent")
