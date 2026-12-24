@@ -15,13 +15,17 @@ const (
 // Run syncs whenever something writes to the database, which notify tells, until ctx is done
 func (l *Library) Run(ctx context.Context, notify <-chan struct{}, isScanning func() bool) error {
 	for {
+		changed := l.Changed()
 		var retry <-chan time.Time
 		if err := l.Sync(ctx); err != nil && ctx.Err() == nil {
 			log.Printf("error syncing library: %v", err)
 			retry = time.After(syncRetry)
 		}
-		if !sleep(ctx, syncInterval, nil) {
-			return ctx.Err()
+		// it wakes up for its own changes too, and then there is no need to pause
+		select {
+		case <-changed:
+			sleep(ctx, syncInterval, nil)
+		default:
 		}
 
 		select {
