@@ -97,17 +97,17 @@ func migrateLibraryChanges(tx *gorm.DB, _ MigrationContext) error {
 			stmts = append(stmts, fmt.Sprintf(
 				`INSERT OR IGNORE INTO library_dirty SELECT %d, %s, %s FROM %s`, m.kind, from, m.id, t.table))
 		}
-		var when string
+		update, when := "UPDATE", ""
 		if t.updateOf != "" {
-			when = fmt.Sprintf("WHEN OLD.%[1]s IS NOT NEW.%[1]s", t.updateOf)
+			update, when = "UPDATE OF "+t.updateOf, fmt.Sprintf("WHEN OLD.%[1]s IS NOT NEW.%[1]s", t.updateOf)
 		}
-		for _, trigger := range []struct{ name, when, body string }{
-			{"insert", "", inserted.String()},
-			{"update", when, inserted.String() + moved.String()},
-			{"delete", "", deleted.String()},
+		for _, trigger := range []struct{ name, event, when, body string }{
+			{"insert", "INSERT", "", inserted.String()},
+			{"update", update, when, inserted.String() + moved.String()},
+			{"delete", "DELETE", "", deleted.String()},
 		} {
-			stmts = append(stmts, fmt.Sprintf(`CREATE TRIGGER library_%[1]s_%[2]s AFTER %[2]s ON %[1]s %[3]s BEGIN %[4]s END`,
-				t.table, trigger.name, trigger.when, trigger.body))
+			stmts = append(stmts, fmt.Sprintf(`CREATE TRIGGER library_%s_%s AFTER %s ON %s %s BEGIN %s END`,
+				t.table, trigger.name, trigger.event, t.table, trigger.when, trigger.body))
 		}
 	}
 

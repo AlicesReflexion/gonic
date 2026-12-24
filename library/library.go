@@ -24,6 +24,8 @@ import (
 // syncChunk is how many rows Sync looks at in one transaction. others can't write meanwhile
 const syncChunk = 500
 
+const maxSyncPause = 200 * time.Millisecond
+
 // MusicFolder is one of the directories with music. albums refer to it by its index
 type MusicFolder struct {
 	Name, Path string
@@ -64,56 +66,57 @@ func (l *Library) Sync(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(took):
+		case <-time.After(min(took, maxSyncPause)):
 		}
-		start := time.Now()
-		if err := l.syncSome(ctx); err != nil {
+		var err error
+		if took, err = l.syncSome(ctx); err != nil {
 			return err
 		}
-		took = time.Since(start)
 	}
 }
 
-func (l *Library) syncSome(ctx context.Context) error {
+// syncSome syncs one chunk, and returns how long others couldn't write
+func (l *Library) syncSome(ctx context.Context) (time.Duration, error) {
 	tx, err := l.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("begin: %w", err)
+		return 0, fmt.Errorf("begin: %w", err)
 	}
 	defer tx.Rollback() //nolint:errcheck
 
 	// start with a write. a transaction that starts with a read fails if someone else writes before
 	// it does, while this one waits for its turn
 	if _, err := tx.ExecContext(ctx, `UPDATE library_state SET revision=revision`); err != nil {
-		return fmt.Errorf("lock: %w", err)
+		return 0, fmt.Errorf("lock: %w", err)
 	}
+	start := time.Now()
 	var revision int64
 	if err := tx.QueryRowContext(ctx, `SELECT revision FROM library_state`).Scan(&revision); err != nil {
-		return fmt.Errorf("get revision: %w", err)
+		return 0, fmt.Errorf("get revision: %w", err)
 	}
 
 	// from the end, as what belongs to users is there. that way a new star doesn't wait for a big scan
 	dirty, err := queryRowKeys(ctx, tx, `SELECT kind, user_id, id FROM library_dirty
 		ORDER BY kind DESC, user_id DESC, id DESC LIMIT ?`, syncChunk)
 	if err != nil {
-		return fmt.Errorf("get dirty rows: %w", err)
+		return 0, fmt.Errorf("get dirty rows: %w", err)
 	}
 	for _, group := range groupRowKeys(dirty) {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM library_dirty
 			WHERE kind=? AND user_id=? AND id IN (SELECT value FROM json_each(?))`, group.kind, group.userID, jsonList(group.ids)); err != nil {
-			return fmt.Errorf("delete dirty rows: %w", err)
+			return 0, fmt.Errorf("delete dirty rows: %w", err)
 		}
 		if revision, err = l.syncGroup(ctx, tx, group, revision); err != nil {
-			return err
+			return 0, err
 		}
 	}
 
 	if _, err := tx.ExecContext(ctx, `UPDATE library_state SET revision=?`, revision); err != nil {
-		return fmt.Errorf("set revision: %w", err)
+		return 0, fmt.Errorf("set revision: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit: %w", err)
+		return 0, fmt.Errorf("commit: %w", err)
 	}
-	return nil
+	return time.Since(start), nil
 }
 
 // syncGroup returns the last revision it gave out

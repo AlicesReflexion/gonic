@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/spec"
@@ -234,7 +235,10 @@ func (t *table) load(ctx context.Context, q querier, userID int, keys []int) (ma
 			body = append(body, value...)
 		}
 		// tags can hold anything, but JSON and websockets are strict about UTF-8
-		ret[key] = bytes.ToValidUTF8(body, []byte("\uFFFD"))
+		if !utf8.Valid(body) {
+			body = bytes.ToValidUTF8(body, []byte("\uFFFD"))
+		}
+		ret[key] = body
 	}
 	return ret, res.Err()
 }
