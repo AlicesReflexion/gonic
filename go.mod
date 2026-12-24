@@ -4,6 +4,7 @@ go 1.27
 
 require (
 	github.com/araddon/dateparse v0.0.0-20210429162001-6b43995a97de
+	github.com/coder/websocket v1.8.16
 	github.com/dexterlb/mpvipc v0.0.0-20260722094525-0cf47d745b36
 	github.com/djherbis/times v1.6.0
 	github.com/dustin/go-humanize v1.1.0

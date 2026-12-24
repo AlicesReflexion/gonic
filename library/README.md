@@ -1,0 +1,185 @@
+# librarySync
+
+An OpenSubsonic extension for clients that keep a copy of the library. They load it once as a file, and get what changes from then on. Favorites, ratings and plays go the other way, over the same websocket.
+
+IDs are the ones of the Subsonic API, so everything else keeps working as usual. The extension only covers what is needed for lists, sorting, searching, and the pages of albums and artists.
+
+## detecting it
+
+`getOpenSubsonicExtensions` lists `{"name": "librarySync", "versions": [1]}`. New columns, tables, message types and fields can be added within a version, so ignore what you don't know.
+
+All addresses take the usual Subsonic parameters (`u`, `c`, and `p` or `t` and `s`). Use `f=json`, which decides how errors look: like those of any other endpoint, with status 200 and `{"subsonic-response": {"status": "failed", "error": …}}`.
+
+| address                               | answer                                                      |
+| ------------------------------------- | ----------------------------------------------------------- |
+| `/rest/getLibrary`                    | the whole library                                           |
+| `/rest/getLibraryChanges?since=<rev>` | what changed after a revision, for clients without a socket |
+| `/rest/librarySocket`                 | a websocket                                                 |
+
+## the file
+
+`getLibrary` answers with JSON, gzipped if the client accepts that:
+
+```json
+{
+  "version": 1,
+  "revision": "HYW25Z7EIYU6KNXOWCMFI4JTJE.1.93726",
+  "musicFolders": ["Music"],
+  "tables": {
+    "songs": { "id": ["tr-1", "tr-2"], "title": ["One", "Two"], "track": [1, null] }
+  }
+}
+```
+
+Every table has an array for each column, and all of them are equally long. Row 1 above is `{id: "tr-2", title: "Two", track: null}`. All tables and columns are there, even if empty. Times are unix milliseconds, durations are seconds.
+
+The file can be a little out of date. Its `revision` says what it has, and the changes since then make up for the rest.
+
+### albums
+
+All folders with songs in them.
+
+| column             | type                 |                                                                                             |
+| ------------------ | -------------------- | ------------------------------------------------------------------------------------------- |
+| `id`               | string               |                                                                                             |
+| `name`             | string               |                                                                                             |
+| `nameLatin`        | string or null       | `name` in Latin letters, if that is different. for searching                                |
+| `artists`          | artist ref[]         | can be empty, `getAlbumList2` leaves these albums out                                       |
+| `created`          | time                 |                                                                                             |
+| `year`             | number or null       |                                                                                             |
+| `genres`           | string[]             |                                                                                             |
+| `lastFmGenres`     | string[] or null     | `getAlbum` has these first, then those of `genres` that aren't among them, ignoring case    |
+| `songCount`        | number               |                                                                                             |
+| `duration`         | number               |                                                                                             |
+| `coverArt`         | string or null       | for `getCoverArt`                                                                           |
+| `animatedCoverArt` | string or null       | for `getAnimatedCoverArt`                                                                   |
+| `releaseTypes`     | string[]             |                                                                                             |
+| `recordLabels`     | string[]             |                                                                                             |
+| `discTitles`       | [number, string][]   | disc and title                                                                              |
+| `version`          | string or null       |                                                                                             |
+| `path`             | string               | folder in the music folder                                                                  |
+| `musicFolder`      | number               | index in `musicFolders`, and `musicFolderId` in Subsonic. -1 if it isn't configured anymore |
+
+An artist ref is the ID of an artist, `"ar-5"`. If they are credited by another name, it is that ID and the name to show: `["ar-5", "Another Name"]`.
+
+### artists
+
+Everyone who is credited for an album or a song. `getArtists` only has those with an `albumCount`.
+
+| column          | type           |                                                                      |
+| --------------- | -------------- | -------------------------------------------------------------------- |
+| `id`            | string         |                                                                      |
+| `name`          | string         |                                                                      |
+| `nameLatin`     | string or null |                                                                      |
+| `sortName`      | string or null |                                                                      |
+| `sortNameLatin` | string or null |                                                                      |
+| `albumCount`    | number         | albums with them as an album artist                                  |
+| `roles`         | string[]       | `albumartist`, `artist`, and those of `contributors`                 |
+| `coverArt`      | string or null |                                                                      |
+
+`getArtist` lists the albums that have the artist in their `artists`, or in `artists` or `contributors` of a song.
+
+### songs
+
+| column                                             | type                   |                                                                       |
+| -------------------------------------------------- | ---------------------- | --------------------------------------------------------------------- |
+| `id`                                               | string                 |                                                                       |
+| `albumId`                                          | string                 |                                                                       |
+| `title`                                            | string                 |                                                                       |
+| `titleLatin`                                       | string or null         |                                                                       |
+| `artists`                                          | artist ref[]           | if empty, show the first one of the album                             |
+| `contributors`                                     | [string, artist ref][] | role (`composer`, `producer`, …) and artist                           |
+| `track`, `discNumber`, `year`                      | number or null         |                                                                       |
+| `genres`                                           | string[]               |                                                                       |
+| `duration`                                         | number                 |                                                                       |
+| `bitRate`                                          | number                 | kbit/s                                                                |
+| `size`                                             | number                 | bytes                                                                 |
+| `contentType`                                      | string                 |                                                                       |
+| `filename`                                         | string                 | its path is the `path` of the album, `/`, and this                    |
+| `created`                                          | time                   |                                                                       |
+| `ownCoverArt`                                      | boolean                | its cover is its own `id` if true, otherwise the `coverArt` of the album |
+| `trackGain`, `trackPeak`, `albumGain`, `albumPeak` | number or null         | all null if there is no ReplayGain                                    |
+
+### genres
+
+`id` (string, only used here), `name` (string), `albumCount` and `songCount` (number).
+
+### userAlbums, userArtists, userSongs
+
+What belongs to the user. Rows are only there for what is starred or rated, or was played. A starred album whose folder has no songs anymore has a row here, but none in `albums`. Skip those.
+
+| column         | type         |                                                                                 |
+| -------------- | ------------ | ------------------------------------------------------------------------------- |
+| `id`           | string       | of the album, artist or song                                                    |
+| `starred`      | time or null |                                                                                 |
+| `rating`       | number       | 1 to 5, or 0                                                                    |
+| `playCount`    | number       | only `userSongs`. can be a fraction, Subsonic rounds up                         |
+| `playDuration` | number       | only `userSongs`. how long it was played, which is what `frequent` lists sort by |
+| `played`       | time or null | only `userSongs`                                                                |
+
+For an album, add up its songs: `Math.ceil(sum - 0.001)` for the play count, as fractions don't add up exactly, and the latest `played`.
+
+## revisions
+
+A revision stands for everything up to some moment. It is a string that means nothing to a client, not even its order. Store the last one you got together with the data, and send it as `since`. It is only good for that data: keep a copy for each server and user.
+
+If the server can't tell what changed since a revision, it answers with `{"type": "reset"}`. Load the file again then, and replace everything. This happens when
+
+- too much changed (10,000 rows), so that loading the file is quicker,
+- the database was replaced or restored from a backup,
+- the revision is one of another user,
+- the music folders were configured differently, or an update of the server changed what rows look like.
+
+## changes
+
+```json
+{
+  "type": "changes",
+  "revision": "HYW25Z7EIYU6KNXOWCMFI4JTJE.1.93730",
+  "more": false,
+  "tables": { "userSongs": { "id": ["tr-1139"], "starred": [1798111025325], "rating": [0], "playCount": [1], "playDuration": [209], "played": [1798111025334] } },
+  "removed": { "songs": ["tr-5"], "userSongs": ["tr-5"] }
+}
+```
+
+`tables` looks like that of the file, but only has tables with changes. Rows are always complete. Replace the row with that ID, or add it. `removed` has the IDs that are gone from a table, which may be ones the client never had. Apply all of it, then store the revision.
+
+There are up to 1,000 rows in one answer. If `more` is true, there is probably more right after it. In between, a song can be there before its album, and similar.
+
+Getting the same change twice, or one that the file had already, does no harm.
+
+## the socket
+
+Connect to `ws://…/rest/librarySocket?…`. If that fails, a browser doesn't say why. Call `ping` to find out if the password is wrong. If the password is changed later, the socket closes with code 1008.
+
+Messages are JSON, one per frame.
+
+### from the client
+
+`{"type": "subscribe", "since": "<rev>"}` starts the flow of changes. The answer is `changes`, even if there are none, or `reset`. More `changes` follow whenever something happens, usually within a second, or five during a scan. After a `reset` nothing comes until the client subscribes again, with the revision of the new file. It can subscribe again at any time.
+
+What the user does:
+
+```json
+{"type": "star",       "id": "4e8a…", "item": "al-7",  "time": 1798111025325}
+{"type": "unstar",     "id": "5f01…", "item": "ar-3"}
+{"type": "rate",       "id": "9c2b…", "item": "tr-12", "rating": 4}
+{"type": "play",       "id": "c77d…", "item": "tr-12", "time": 1798111025325}
+{"type": "nowPlaying", "id": "d410…", "item": "tr-12"}
+```
+
+- `id` is unique to the message, for example a UUID. A message with an ID that was used before is confirmed but does nothing. So keep messages until there is an answer, and send them again, in order, after connecting. IDs are remembered for 90 days.
+- `item` is an album, artist or song. `play` and `nowPlaying` only take songs.
+- `time` is when it happened. `play` needs one, and `nowPlaying` should have it if it was not just now. It means the start of the song, like that of `scrobble`.
+- `rating` is 1 to 5, or 0 to remove it.
+
+`play` counts as a play, and is passed on to Last.fm and ListenBrainz. `nowPlaying` is passed on if the song can't have ended yet. The client doesn't have to wait for either service, they are told in the background, and again if they are down, for up to 14 days.
+
+### from the server
+
+- `{"type": "changes", …}` and `{"type": "reset"}`, see above. The client's own actions come back as `changes` too.
+- `{"type": "done", "id": "4e8a…"}`: the message is stored.
+- `{"type": "failed", "id": "4e8a…", "code": "notFound", "message": "al-7: not found", "retry": false}`: it isn't. `code` is `invalid` (makes no sense, or a type the server doesn't know), `notFound` (the item is gone) or `error` (a problem of the server). Forget the message unless `retry` is true. `id` is empty if the message didn't have one.
+- `{"type": "alive"}` every 25 seconds. If nothing at all came for a minute, the connection is dead. Close it and connect again.
+
+The server closes connections that don't take a message, or don't answer a ping, within 20 seconds.

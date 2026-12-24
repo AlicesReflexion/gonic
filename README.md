@@ -21,6 +21,7 @@
 - artist similarities and biographies from the last.fm api
 - support for multi valued tags like albumartists and genres ([see more](#multi-valued-tags-v016))
 - serving supplementary album files (booklets, scans, cues, logs) via the `albumFiles` opensubsonic extension ([see more](#album-supplementary-files))
+- keeping a copy of the library in sync, with a websocket for changes, stars, ratings and plays, via the `librarySync` opensubsonic extension ([see more](library/README.md))
 - animated album covers via the proposed `animatedCoverArt` opensubsonic extension ([see more](#animated-album-covers))
 - a web interface for configuration (set up last.fm, manage users, start scans, etc.)
 - support for the [album-artist](https://mkoby.com/2007/02/18/artist-versus-album-artist/) tag, to not clutter your artist list with compilation album appearances

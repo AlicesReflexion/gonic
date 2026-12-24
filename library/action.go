@@ -86,6 +86,10 @@ func (l *Library) Do(ctx context.Context, user *db.User, messageID string, actio
 		return fmt.Errorf("commit: %w", err)
 	}
 	l.scrobbles.Kick()
+	select {
+	case l.kick <- struct{}{}:
+	default:
+	}
 	return nil
 }
 

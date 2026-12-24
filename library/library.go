@@ -48,6 +48,10 @@ type Library struct {
 	buildMu sync.Mutex
 	filesMu sync.Mutex
 	files   map[int]file // by user
+
+	kick      chan struct{} // makes Run sync soon
+	changedMu sync.Mutex
+	changed   chan struct{}
 }
 
 func New(ctx context.Context, dbc *db.DB, musicFolders []MusicFolder, scrobbles *scrobble.Queue) (*Library, error) {
@@ -58,6 +62,8 @@ func New(ctx context.Context, dbc *db.DB, musicFolders []MusicFolder, scrobbles 
 		generation:   rand.Text(),
 		scrobbles:    scrobbles,
 		files:        map[int]file{},
+		kick:         make(chan struct{}, 1),
+		changed:      make(chan struct{}),
 	}
 	if err := l.start(ctx); err != nil {
 		return nil, fmt.Errorf("start library: %w", err)
@@ -159,10 +165,8 @@ func (l *Library) Sync(ctx context.Context) error {
 		}
 		// others that want to write don't queue up, they only try again now and then. so let them have
 		// the database half of the time
-		select {
-		case <-ctx.Done():
+		if !sleep(ctx, min(took, maxSyncPause), nil) {
 			return ctx.Err()
-		case <-time.After(min(took, maxSyncPause)):
 		}
 	}
 	return nil
@@ -182,10 +186,11 @@ func (l *Library) syncSome(ctx context.Context) (int, time.Duration, error) {
 		return 0, 0, fmt.Errorf("lock: %w", err)
 	}
 	start := time.Now()
-	var revision int64
-	if err := tx.QueryRowContext(ctx, `SELECT revision FROM library_state`).Scan(&revision); err != nil {
+	var before int64
+	if err := tx.QueryRowContext(ctx, `SELECT revision FROM library_state`).Scan(&before); err != nil {
 		return 0, 0, fmt.Errorf("get revision: %w", err)
 	}
+	revision := before
 
 	// from the end, as what belongs to users is there. that way a new star doesn't wait for a big scan
 	dirty, err := queryRowKeys(ctx, tx, `SELECT kind, user_id, id FROM library_dirty
@@ -211,6 +216,9 @@ func (l *Library) syncSome(ctx context.Context) (int, time.Duration, error) {
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, 0, fmt.Errorf("commit: %w", err)
+	}
+	if revision > before {
+		l.setChanged()
 	}
 	return len(dirty), time.Since(start), nil
 }

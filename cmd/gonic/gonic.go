@@ -505,6 +505,11 @@ func main() {
 	})
 
 	errgrp.Go(func() error {
+		defer logJob("sync library")()
+		return lib.Run(ctx, dbNotify.Listen(ctx, 0, 0), scannr.IsScanning)
+	})
+
+	errgrp.Go(func() error {
 		defer logJob("scrobble queue")()
 		return scrobbleQueue.Run(ctx)
 	})
