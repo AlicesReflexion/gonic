@@ -107,6 +107,39 @@ func TestScrobbleServerError(t *testing.T) {
 	require.ErrorIs(t, err, listenbrainz.ErrListenBrainz)
 }
 
+func TestScrobbleAnswers(t *testing.T) {
+	t.Parallel()
+
+	const page = "\n<!DOCTYPE html><title>Down for maintenance</title>"
+	for _, tc := range []struct {
+		status int
+		body   string
+		err    error // nil if the listen counts as sent
+		not    error
+	}{
+		{http.StatusOK, `{"status": "ok"}`, nil, nil},
+		{http.StatusOK, "", nil, nil},
+		{http.StatusOK, page, scrobble.ErrLater, scrobble.ErrRejected},
+		{http.StatusBadRequest, `{"code": 400, "error": "no artist"}`, scrobble.ErrRejected, scrobble.ErrLater},
+		{http.StatusBadRequest, page, listenbrainz.ErrListenBrainz, scrobble.ErrRejected},
+		{http.StatusBadRequest, "", listenbrainz.ErrListenBrainz, scrobble.ErrRejected},
+		{http.StatusBadGateway, page, listenbrainz.ErrListenBrainz, scrobble.ErrRejected},
+	} {
+		client := listenbrainz.NewClientCustom("agent", newMockClient(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(tc.status)
+			w.Write([]byte(tc.body))
+		}))
+		err := client.Scrobble(t.Context(), db.User{ListenBrainzURL: "https://listenbrainz.org", ListenBrainzToken: "token1"},
+			scrobble.Track{Track: "title", Artist: "artist"}, time.Now(), true)
+		if tc.err == nil {
+			require.NoError(t, err)
+			continue
+		}
+		require.ErrorIs(t, err, tc.err)
+		require.NotErrorIs(t, err, tc.not)
+	}
+}
+
 func newMockClient(tb testing.TB, handler http.HandlerFunc) *http.Client {
 	tb.Helper()
 

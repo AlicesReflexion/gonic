@@ -209,7 +209,15 @@ func TestQueueNowPlaying(t *testing.T) {
 	f.add(0, "playing", now, false)
 	f.add(1, "skipped", now, false)
 	f.add(1, "ended", now.Add(-time.Hour), false)
-	require.Equal(t, []string{fmt.Sprintf("one playing %d false", now.Unix()), "one played 1 true"}, f.sendAll(map[int]wait{}))
+	require.Equal(t, []string{"one played 1 true", fmt.Sprintf("one playing %d false", now.Unix())}, f.sendAll(map[int]wait{}))
+
+	// the last one doesn't come back when the account is linked again
+	f.add(0, "skipped", now, false)
+	linked := *f.users[0]
+	f.users[0].LastFMSession = ""
+	f.add(0, "playing", now, false)
+	require.Zero(t, f.queued())
+	*f.users[0] = linked
 
 	// it can end while it is in the queue
 	f.add(0, "playing", now, false)
@@ -217,6 +225,31 @@ func TestQueueNowPlaying(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, f.sendAll(map[int]wait{}))
 	require.Zero(t, f.queued())
+}
+
+// a service that only takes plays still gets them, no matter how often another track starts
+func TestQueueNowPlayingFails(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	now := time.Now()
+	waits := map[int]wait{}
+	f.a.errs["playing"], f.a.errs["played"] = errors.New("not supported"), errors.New("down")
+	playing := fmt.Sprintf("one playing %d false", now.Unix())
+	f.add(0, "played", time.Unix(1, 0), true)
+	require.Equal(t, []string{"one played 1 true"}, f.sendAll(waits))
+
+	next := func() []string {
+		t.Helper()
+		waits[f.users[0].ID] = wait{failures: 1}
+		return f.sendAll(waits)
+	}
+	f.add(0, "playing", now, false)
+	require.Equal(t, []string{playing}, next()) // had no turn yet
+	f.a.errs["played"] = nil
+	require.Equal(t, []string{"one played 1 true", playing}, next())
+	f.add(0, "playing", now, false)
+	f.add(0, "played", time.Unix(2, 0), true)
+	require.Equal(t, []string{"one played 2 true", playing}, next())
 }
 
 func TestQueueReplacedWhileSending(t *testing.T) {

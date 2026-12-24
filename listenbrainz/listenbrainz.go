@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/http/httputil"
@@ -23,6 +24,8 @@ const (
 	submitPath           = "/1/submit-listens"
 	listenTypeSingle     = "single"
 	listenTypePlayingNow = "playing_now"
+
+	maxAnswer = 1 << 20
 )
 
 var ErrListenBrainz = errors.New("listenbrainz error")
@@ -107,16 +110,25 @@ func (c *Client) Scrobble(ctx context.Context, user db.User, track scrobble.Trac
 	}
 	defer resp.Body.Close()
 
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
+	if err != nil {
+		return fmt.Errorf("read answer: %w", err)
+	}
+	resp.Body = io.NopCloser(bytes.NewReader(body))
+
+	// something in front of the service may answer for it, like a proxy while the service is down
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized:
 		return fmt.Errorf("unauthorized: %w", ErrListenBrainz)
 	case resp.StatusCode >= 400:
 		respBytes, _ := httputil.DumpResponse(resp, true)
 		log.Printf("received bad listenbrainz response:\n%s", string(respBytes))
-		if resp.StatusCode == http.StatusBadRequest {
+		if resp.StatusCode == http.StatusBadRequest && json.Valid(body) {
 			return fmt.Errorf(">= 400: %d: %w: %w", resp.StatusCode, ErrListenBrainz, scrobble.ErrRejected)
 		}
 		return fmt.Errorf(">= 400: %d: %w", resp.StatusCode, ErrListenBrainz)
+	case bytes.HasPrefix(bytes.TrimSpace(body), []byte("<")):
+		return fmt.Errorf("answered with a web page: %w: %w", ErrListenBrainz, scrobble.ErrLater)
 	}
 	return nil
 }

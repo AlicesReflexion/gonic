@@ -53,16 +53,13 @@ func (q *Queue) Add(ctx context.Context, tx *sql.Tx, user *db.User, track Track,
 		return fmt.Errorf("encode track: %w", err)
 	}
 	for _, s := range q.scrobblers {
-		if !s.IsUserAuthenticated(*user) {
-			continue
-		}
 		if !submission {
 			// only one track plays at a time
 			if _, err := tx.ExecContext(ctx, `DELETE FROM scrobble_queue WHERE user_id=? AND service=? AND NOT submission`, user.ID, s.Name()); err != nil {
 				return fmt.Errorf("delete last playing: %w", err)
 			}
 		}
-		if track.Track == "" || (!submission && nowPlayingEnded(track, stamp, now)) {
+		if !s.IsUserAuthenticated(*user) || track.Track == "" || (!submission && nowPlayingEnded(track, stamp, now)) {
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO scrobble_queue (user_id, service, track, time, submission, created) VALUES (?, ?, ?, ?, ?, ?)`,
@@ -148,14 +145,15 @@ func (q *Queue) sendNext(ctx context.Context, s Scrobbler, waits map[int]wait) (
 	}
 	waitingList, _ := json.Marshal(waiting)
 
-	// if one can't be sent for some reason of its own, don't let it hold up the others
+	// if one can't be sent for some reason of its own, don't let it hold up the others. and plays are
+	// more important than what is playing
 	var id, userID int
 	var encoded string
 	var stamp, created int64
 	var submission bool
 	err := q.dbc.DB.DB().QueryRowContext(ctx, `SELECT id, user_id, track, time, submission, created FROM scrobble_queue
 		WHERE service=? AND user_id NOT IN (SELECT value FROM json_each(?))
-		ORDER BY submission, failures, id LIMIT 1`, s.Name(), string(waitingList)).Scan(&id, &userID, &encoded, &stamp, &submission, &created)
+		ORDER BY failures>0, NOT submission, failures, id LIMIT 1`, s.Name(), string(waitingList)).Scan(&id, &userID, &encoded, &stamp, &submission, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		// nothing left for those whose wait is over
 		maps.DeleteFunc(waits, func(_ int, w wait) bool { return !now.Before(w.until) })
