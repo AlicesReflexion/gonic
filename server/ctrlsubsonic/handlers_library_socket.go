@@ -88,10 +88,10 @@ func (s *librarySocket) sendJSON(ctx context.Context, message any) error {
 // matter how slow the client is, or how much changes
 func (s *librarySocket) sendChanges(ctx context.Context) error {
 	var since string
-	var subscribed, answered bool // the first answer comes even if nothing changed
+	var subscribed bool
+	var awaited bool // by the client, after subscribing or a page with more. so it comes even if empty
 	for {
 		changed := s.library.Changed()
-		more := false
 		if subscribed {
 			changes, err := s.library.Changes(ctx, s.user.Load().ID, since)
 			switch {
@@ -99,19 +99,19 @@ func (s *librarySocket) sendChanges(ctx context.Context) error {
 				if err := s.send(ctx, []byte(`{"type":"reset"}`)); err != nil {
 					return err
 				}
-				subscribed = false
+				subscribed, awaited = false, false
 			case err != nil:
 				return fmt.Errorf("get changes: %w", err)
 			default:
-				if !changes.Empty || !answered {
+				if !changes.Empty || awaited {
 					if err := s.send(ctx, changes.Data); err != nil {
 						return err
 					}
 				}
-				since, more, answered = changes.Revision, changes.More, true
+				since, awaited = changes.Revision, changes.More
 			}
 		}
-		if more {
+		if awaited {
 			changed = closedChan
 		}
 
@@ -119,7 +119,7 @@ func (s *librarySocket) sendChanges(ctx context.Context) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case since = <-s.subscribe:
-			subscribed, answered = true, false
+			subscribed, awaited = true, true
 		case <-changed:
 		}
 	}
@@ -160,8 +160,7 @@ func (s *librarySocket) checkUser() error {
 	old := s.user.Load()
 	user, err := s.userCache.GetUserByName(old.Name)
 	if err != nil {
-		log.Printf("error getting user for library socket: %v", err)
-		return nil // the password is most likely still right
+		return fmt.Errorf("get user: %w", err)
 	}
 	if user == nil || user.ID != old.ID || user.Password != old.Password {
 		// before returning, as that cuts the connection

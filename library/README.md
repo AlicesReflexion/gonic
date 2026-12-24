@@ -106,7 +106,7 @@ Everyone who is credited for an album or a song. `getArtists` only has those wit
 
 ### userAlbums, userArtists, userSongs
 
-What belongs to the user. Rows are only there for what is starred or rated, or was played. A starred album whose folder has no songs anymore has a row here, but none in `albums`. Skip those.
+What belongs to the user. Rows are only there for what is starred or rated, or was played. A starred album whose folder has no songs anymore has a row here, but none in `albums`. Keep the row, but don't show it. If the album comes back, its row here isn't sent again.
 
 | column         | type         |                                                                                 |
 | -------------- | ------------ | ------------------------------------------------------------------------------- |
@@ -144,7 +144,7 @@ If the server can't tell what changed since a revision, it answers with `{"type"
 
 `tables` looks like that of the file, but only has tables with changes. Rows are always complete. Replace the row with that ID, or add it. `removed` has the IDs that are gone from a table, which may be ones the client never had. Apply all of it, then store the revision.
 
-There are up to 1,000 rows in one answer. If `more` is true, there is probably more right after it. In between, a song can be there before its album, and similar.
+There are up to 1,000 rows in one answer. If `more` is true, there is probably more right after it. The last one can be empty. In between, a song can be there before its album, and similar. Keep it, the album follows.
 
 Getting the same change twice, or one that the file had already, does no harm.
 
@@ -156,7 +156,7 @@ Messages are JSON, one per frame.
 
 ### from the client
 
-`{"type": "subscribe", "since": "<rev>"}` starts the flow of changes. The answer is `changes`, even if there are none, or `reset`. More `changes` follow whenever something happens, usually within a second, or five during a scan. After a `reset` nothing comes until the client subscribes again, with the revision of the new file. It can subscribe again at any time.
+`{"type": "subscribe", "since": "<rev>"}` starts the flow of changes. The answer is `changes`, even if there are none, or `reset`. More `changes` follow whenever something happens, usually within a second, or five during a scan. After a `reset` nothing comes until the client subscribes again, with the revision of the new file. Apart from that, subscribe once per connection. To load the file again for another reason, connect again too, as changes that are older than the new file could still be on their way.
 
 What the user does:
 
@@ -168,16 +168,17 @@ What the user does:
 {"type": "nowPlaying", "id": "d410…", "item": "tr-12"}
 ```
 
-- `id` is unique to the message, for example a UUID. A message with an ID that was used before is confirmed but does nothing. So keep messages until there is an answer, and send them again, in order, after connecting. IDs are remembered for 90 days.
+- `id` is unique to the message, for example a UUID. A message with an ID that was used before is confirmed but does nothing. So keep messages until there is an answer, and send them again after connecting. IDs are remembered for 90 days.
+- Send them in order, and wait for the answer to one before sending the next. Otherwise a star that failed for a moment could be sent again after the unstar that followed it.
 - `item` is an album, artist or song. `play` and `nowPlaying` only take songs.
 - `time` is when it happened. `play` needs one, and `nowPlaying` should have it if it was not just now. It means the start of the song, like that of `scrobble`.
 - `rating` is 1 to 5, or 0 to remove it.
 
-`play` counts as a play, and is passed on to Last.fm and ListenBrainz. `nowPlaying` is passed on if the song can't have ended yet. The client doesn't have to wait for either service, they are told in the background, and again if they are down, for up to 14 days.
+`play` counts as a play, and is passed on to Last.fm and ListenBrainz. `nowPlaying` only sets `played`, and is passed on if the song can't have ended yet. The client doesn't have to wait for either service, they are told in the background, and again if they are down, for up to 14 days.
 
 ### from the server
 
-- `{"type": "changes", …}` and `{"type": "reset"}`, see above. The client's own actions come back as `changes` too.
+- `{"type": "changes", …}` and `{"type": "reset"}`, see above. What the client's own actions change comes back as `changes` too, before or after the `done`. That is nothing if a rating stays the same, for example.
 - `{"type": "done", "id": "4e8a…"}`: the message is stored.
 - `{"type": "failed", "id": "4e8a…", "code": "notFound", "message": "al-7: not found", "retry": false}`: it isn't. `code` is `invalid` (makes no sense, or a type the server doesn't know), `notFound` (the item is gone) or `error` (a problem of the server). Forget the message unless `retry` is true. `id` is empty if the message didn't have one.
 - `{"type": "alive"}` every 25 seconds. If nothing at all came for a minute, the connection is dead. Close it and connect again.

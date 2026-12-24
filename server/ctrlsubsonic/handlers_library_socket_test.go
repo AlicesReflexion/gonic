@@ -152,6 +152,27 @@ func TestLibrarySocket(t *testing.T) {
 	require.Equal(t, []string{id}, f.subscribe(late, adminRevision).Removed["albums"])
 }
 
+// the last page of changes says so, even if there is nothing on it
+func TestLibrarySocketPages(t *testing.T) {
+	t.Parallel()
+	f := newSocketFixture(t)
+	before := f.revision(f.admin)
+
+	// with their album, that is exactly one page
+	require.NoError(t, f.dbc.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<999)
+		INSERT INTO tracks (album_id, filename, created_at) SELECT ?, 'new-' || i, '2020-01-01' FROM n`, f.albumCa.ID).Error)
+	require.NoError(t, f.contr.library.Sync(t.Context()))
+
+	conn := f.connect(f.admin)
+	page := f.subscribe(conn, before)
+	require.True(t, page.More)
+	require.Len(t, page.Tables["songs"]["id"], 999)
+	require.Len(t, page.Tables["albums"]["id"], 1)
+	last := f.receive(conn)
+	require.False(t, last.More)
+	require.Empty(t, last.Tables)
+}
+
 func TestLibrarySocketReset(t *testing.T) {
 	t.Parallel()
 	f := newSocketFixture(t)
