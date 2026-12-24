@@ -30,6 +30,11 @@ const (
 // ErrReset means that there are no changes for a revision, and the client has to load the file again
 var ErrReset = errors.New("unknown or too old revision")
 
+// readOnly is for transactions that would keep others from writing otherwise
+//
+//nolint:gochecknoglobals
+var readOnly = &sql.TxOptions{ReadOnly: true}
+
 // File returns everything in the library and what belongs to the user, as gzipped JSON. it can be
 // somewhat out of date, the changes since its revision make up for that
 func (l *Library) File(ctx context.Context, userID int) ([]byte, error) {
@@ -62,6 +67,9 @@ func (l *Library) lastFile(ctx context.Context, userID int) (file, error) {
 	l.filesMu.Lock()
 	f := l.files[userID]
 	l.filesMu.Unlock()
+	if f.data == nil {
+		return file{}, nil
+	}
 
 	var revision int64
 	if err := l.db.QueryRowContext(ctx, `SELECT revision FROM library_state`).Scan(&revision); err != nil {
@@ -79,7 +87,7 @@ type file struct {
 }
 
 func (l *Library) buildFile(ctx context.Context, userID int) (file, error) {
-	tx, err := l.db.BeginTx(ctx, nil)
+	tx, err := l.db.BeginTx(ctx, readOnly)
 	if err != nil {
 		return file{}, fmt.Errorf("begin: %w", err)
 	}
@@ -152,7 +160,7 @@ type Changes struct {
 
 // Changes returns the first changes after a revision. the error is ErrReset if they aren't known
 func (l *Library) Changes(ctx context.Context, userID int, since string) (*Changes, error) {
-	tx, err := l.db.BeginTx(ctx, nil)
+	tx, err := l.db.BeginTx(ctx, readOnly)
 	if err != nil {
 		return nil, fmt.Errorf("begin: %w", err)
 	}
