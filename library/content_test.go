@@ -278,7 +278,10 @@ func TestReadWhileWriting(t *testing.T) {
 	require.NoError(t, dbc.Migrate(db.MigrationContext{}))
 	l, err := New(t.Context(), dbc, nil)
 	require.NoError(t, err)
-	require.NoError(t, l.Sync(t.Context()))
+	_, err = l.File(t.Context(), 1)
+	require.NoError(t, err)
+	_, err = l.db.Exec(`INSERT INTO library_dirty VALUES (?, 0, 1)`, db.LibrarySong)
+	require.NoError(t, err)
 
 	tx, err := l.db.BeginTx(t.Context(), nil)
 	require.NoError(t, err)
@@ -288,6 +291,8 @@ func TestReadWhileWriting(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
+	_, err = l.File(ctx, 1)
+	require.NoError(t, err)
 	_, err = l.buildFile(ctx, 1)
 	require.NoError(t, err)
 	_, err = l.Changes(ctx, 1, l.token(0))

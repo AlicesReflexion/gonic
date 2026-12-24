@@ -38,10 +38,6 @@ var readOnly = &sql.TxOptions{ReadOnly: true}
 // File returns everything in the library and what belongs to the user, as gzipped JSON. it can be
 // somewhat out of date, the changes since its revision make up for that
 func (l *Library) File(ctx context.Context, userID int) ([]byte, error) {
-	if err := l.Sync(ctx); err != nil {
-		return nil, fmt.Errorf("sync: %w", err)
-	}
-
 	if f, err := l.lastFile(ctx, userID); f.data != nil || err != nil {
 		return f.data, err
 	}
@@ -51,6 +47,10 @@ func (l *Library) File(ctx context.Context, userID int) ([]byte, error) {
 	defer l.buildMu.Unlock()
 	if f, err := l.lastFile(ctx, userID); f.data != nil || err != nil {
 		return f.data, err
+	}
+	// mostly for a new database, which would give an empty file
+	if err := l.Sync(ctx); err != nil {
+		return nil, fmt.Errorf("sync: %w", err)
 	}
 	f, err := l.buildFile(ctx, userID)
 	if err != nil {
