@@ -25,7 +25,8 @@ const (
 //
 //   - library_dirty: rows that something wrote to since the last sync. filled by triggers, so that
 //     it doesn't matter who made the change. written to doesn't mean changed, a scan often writes
-//     back what was there already
+//     back what was there already. the one gap is REPLACE with a row that belongs to something else
+//     than the one it deletes, as that fires no trigger. nothing here does that
 //   - library_rows: every row as of the last sync, with the revision that last changed it. body is
 //     what clients get, or null once the row is removed
 //   - library_state: the last revision given out
@@ -99,7 +100,7 @@ func migrateLibraryChanges(tx *gorm.DB, _ MigrationContext) error {
 		}
 		update, when := "UPDATE", ""
 		if t.updateOf != "" {
-			update, when = "UPDATE OF "+t.updateOf, fmt.Sprintf("WHEN OLD.%[1]s IS NOT NEW.%[1]s", t.updateOf)
+			update, when = "UPDATE OF id, "+t.updateOf, fmt.Sprintf("WHEN (OLD.id, OLD.%[1]s) IS NOT (NEW.id, NEW.%[1]s)", t.updateOf)
 		}
 		for _, trigger := range []struct{ name, event, when, body string }{
 			{"insert", "INSERT", "", inserted.String()},

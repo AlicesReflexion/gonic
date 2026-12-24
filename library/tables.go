@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json/jsontext"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -131,7 +132,6 @@ func newTables(musicFolders []MusicFolder) []*table {
 				{"filename", `json_quote(tracks.filename)`, nil},
 				{"created", `CAST(round(unixepoch(tracks.created_at, 'subsec')*1000) AS INTEGER)`, nil},
 				{"ownCoverArt", `iif(tracks.has_embedded_cover, 'true', 'false')`, nil},
-				{"musicBrainzId", `json_quote(nullif(tracks.tag_brainz_id, ''))`, nil},
 				{"trackGain", `iif(` + hasGain + `, tracks.replay_gain_track_gain, NULL)`, formatFloat32},
 				{"trackPeak", `iif(` + hasGain + `, tracks.replay_gain_track_peak, NULL)`, formatFloat32},
 				{"albumGain", `iif(` + hasGain + `, tracks.replay_gain_album_gain, NULL)`, formatFloat32},
@@ -288,9 +288,9 @@ func appendString(dst []byte, v string) []byte {
 
 // formatFloat32 undoes what storing a float32 as a float64 did to its digits
 func formatFloat32(v []byte) []byte {
-	f, err := strconv.ParseFloat(string(v), 64)
-	if err != nil {
-		return []byte("null")
+	f, err := strconv.ParseFloat(string(v), 32)
+	if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
+		return []byte("null") // tags can have those, but JSON can't
 	}
 	return strconv.AppendFloat(nil, f, 'f', -1, 32)
 }

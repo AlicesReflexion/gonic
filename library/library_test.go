@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -211,6 +212,18 @@ func TestSyncArtistCover(t *testing.T) {
 	require.Contains(t, f.changes(), key(ar, 0, guest))
 }
 
+func TestSyncInfinity(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	_, track := f.track(0, 0, 0)
+	f.exec(`UPDATE tracks SET replay_gain_track_gain=-9e999, replay_gain_track_peak=1e300, replay_gain_album_peak=0.5 WHERE id=?`, track)
+	require.Equal(t, []string{key(tr, 0, track)}, f.changes())
+	var body string
+	require.NoError(t, f.db.QueryRow(`SELECT body FROM library_rows WHERE kind=? AND id=?`, tr, track).Scan(&body))
+	require.Equal(t, []string{"null", "null", "0", "0.5"}, strings.Split(body, "\n")[len(strings.Split(body, "\n"))-4:])
+}
+
 func TestSyncRelated(t *testing.T) {
 	t.Parallel()
 
@@ -220,6 +233,9 @@ func TestSyncRelated(t *testing.T) {
 	require.Equal(t, []string{key(al, 0, album)}, f.changes())
 	f.exec(`UPDATE album_infos SET last_fm_notes='notes'`)
 	require.Empty(t, f.changes())
+	other, _ := f.track(2, 2, 2)
+	f.exec(`UPDATE album_infos SET id=?`, other)
+	require.ElementsMatch(t, []string{key(al, 0, album), key(al, 0, other)}, f.changes())
 	f.exec(`INSERT INTO album_labels (album_id, label) VALUES (?, 'label')`, album)
 	require.Equal(t, []string{key(al, 0, album)}, f.changes())
 	f.exec(`INSERT INTO album_disc_titles (album_id, disc_number, title) VALUES (?, 1, 'title')`, album)
