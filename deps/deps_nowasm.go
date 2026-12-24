@@ -22,5 +22,8 @@ func DBDriverOptions() url.Values {
 		"_journal_mode": {"WAL"},
 		"_foreign_keys": {"true"},
 		"_cache_size":   {"-32000"},
+		// like the ncruces driver. otherwise a transaction that starts with a read fails right away if
+		// something else writes before it does
+		"_txlock": {"immediate"},
 	}
 }
