@@ -228,6 +228,42 @@ func TestChangesPages(t *testing.T) {
 
 // what was written but not synced yet must not get to clients. if it is undone before the sync, they
 // would never hear of that
+func TestChangesRestoredBetweenPages(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	c := f.newClient(1)
+	album, track := f.track(0, 0, 0)
+	change := func(query string, args ...any) {
+		f.exec(query, args...)
+		require.NoError(t, f.Sync(t.Context()))
+	}
+	change(`UPDATE tracks SET tag_title='first' WHERE id=?`, track)
+	change(`INSERT INTO tracks (album_id, filename) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<?) SELECT ?, i FROM n`, pageRows, album)
+	backup := filepath.Join(t.TempDir(), "backup.db")
+	f.exec(`VACUUM INTO ?`, backup)
+	change(`UPDATE tracks SET tag_title='second' WHERE id=?`, track)
+
+	// the track isn't in the first page, as it changed again after everything there
+	page, err := f.Changes(t.Context(), 1, c.revision)
+	require.NoError(t, err)
+	require.True(t, page.More)
+	f.restart()
+	_, err = f.Changes(t.Context(), 1, page.Revision)
+	require.NoError(t, err)
+
+	// so the client doesn't know what the backup has
+	dbc, err := db.New(backup, nil, false)
+	require.NoError(t, err)
+	defer dbc.Close()
+	f.Library, err = New(t.Context(), dbc, []MusicFolder{{"music", f.TmpDir()}})
+	require.NoError(t, err)
+	_, err = f.Changes(t.Context(), 1, page.Revision)
+	require.ErrorIs(t, err, ErrReset)
+	_, err = f.Changes(t.Context(), 1, c.revision)
+	require.NoError(t, err)
+}
+
 func TestChangesUndone(t *testing.T) {
 	t.Parallel()
 
@@ -272,7 +308,7 @@ func TestReset(t *testing.T) {
 	f := newFixture(t)
 	c := f.newClient(1)
 	c.requireUpToDate()
-	for _, revision := range []string{"", "1", ".", f.generation, f.generation + ".x", f.generation + ".999", "other.1"} {
+	for _, revision := range []string{"", "1", ".", f.generation, f.generation + ".x", f.generation + ".999", f.generation + ".1.", f.generation + ".1.999", f.generation + ".2.1", "other.1"} {
 		(&client{f: f, userID: 1, revision: revision}).requireReset()
 	}
 

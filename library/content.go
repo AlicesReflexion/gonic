@@ -207,14 +207,14 @@ func (l *Library) Changes(ctx context.Context, userID int, since string) (*Chang
 	if err := res.Err(); err != nil {
 		return nil, fmt.Errorf("get changes: %w", err)
 	}
-	more := count == pageRows
-	if more {
-		revision = last
+	ret := &Changes{Revision: l.token(revision), More: count == pageRows, Empty: count == 0}
+	if ret.More {
+		// a row that changed again since last isn't in this page. so this is only good for a database
+		// that has that change, and not for a backup from before
+		ret.Revision = fmt.Sprintf("%s.%d", l.token(last), revision)
 	}
-
-	ret := &Changes{Revision: l.token(revision), More: more, Empty: count == 0}
 	var data bytes.Buffer
-	fmt.Fprintf(&data, `{"type":"changes","revision":%q,"more":%t,"tables":{`, ret.Revision, more)
+	fmt.Fprintf(&data, `{"type":"changes","revision":%q,"more":%t,"tables":{`, ret.Revision, ret.More)
 	sep := ""
 	for _, rows := range changed {
 		if rows != nil {
@@ -245,7 +245,15 @@ func (l *Library) token(revision int64) string {
 
 func parseToken(ctx context.Context, tx *sql.Tx, token string, current int64) (int64, error) {
 	generation, number, _ := strings.Cut(token, ".")
+	number, seen, more := strings.Cut(number, ".") // see Changes
+	if !more {
+		seen = number
+	}
 	revision, err := strconv.ParseInt(number, 10, 64)
+	if err != nil {
+		return 0, ErrReset
+	}
+	seenRevision, err := strconv.ParseInt(seen, 10, 64)
 	if err != nil {
 		return 0, ErrReset
 	}
@@ -261,7 +269,7 @@ func parseToken(ctx context.Context, tx *sql.Tx, token string, current int64) (i
 	if err != nil {
 		return 0, fmt.Errorf("get generation: %w", err)
 	}
-	if revision < 0 || revision > end {
+	if revision < 0 || revision > seenRevision || seenRevision > end {
 		return 0, ErrReset
 	}
 	if current-revision < maxChanges {
