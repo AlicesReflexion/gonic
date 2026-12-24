@@ -26,8 +26,8 @@ const (
 //   - library_dirty: rows that something wrote to since the last sync. filled by triggers, so that
 //     it doesn't matter who made the change. written to doesn't mean changed, a scan often writes
 //     back what was there already
-//   - library_rows: every row as of the last sync, with the revision that last changed it. hash is
-//     null once it is removed
+//   - library_rows: every row as of the last sync, with the revision that last changed it. body is
+//     what clients get, or null once the row is removed
 //   - library_state: the last revision given out
 //   - library_generations: which revisions were given out by which run of the server
 func migrateLibraryChanges(tx *gorm.DB, _ MigrationContext) error {
@@ -38,7 +38,7 @@ func migrateLibraryChanges(tx *gorm.DB, _ MigrationContext) error {
 		) WITHOUT ROWID`,
 		`CREATE TABLE library_rows (
 			kind INTEGER NOT NULL, user_id INTEGER NOT NULL, id INTEGER NOT NULL,
-			revision INTEGER NOT NULL, hash INTEGER,
+			revision INTEGER NOT NULL, body BLOB,
 			PRIMARY KEY (kind, user_id, id)
 		) WITHOUT ROWID`,
 		`CREATE UNIQUE INDEX idx_library_rows_revision ON library_rows (revision)`,

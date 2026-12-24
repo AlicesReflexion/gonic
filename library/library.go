@@ -2,11 +2,13 @@
 // that a client can hold a copy of it and only ask for the changes.
 //
 // Triggers note which rows something wrote to, see migrateLibraryChanges in package db. Sync then
-// compares these rows, as clients would see them, with what they were before. Every row that really
-// changed gets the next revision. As a row only has its last revision, there is no log that grows.
+// compares these rows, as clients see them, with what they were before. Every row that really changed
+// is stored with the next revision. Clients only get what is stored, so revisions always say exactly
+// what a client has. As a row only has its last revision, there is no log that grows.
 package library
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"database/sql"
@@ -21,6 +23,11 @@ import (
 // syncChunk is how many rows Sync looks at in one transaction. others can't write meanwhile
 const syncChunk = 500
 
+// MusicFolder is one of the directories with music. albums refer to it by its index
+type MusicFolder struct {
+	Name, Path string
+}
+
 type Library struct {
 	db     *sql.DB
 	tables []*table
@@ -28,10 +35,10 @@ type Library struct {
 	syncMu sync.Mutex
 }
 
-func New(dbc *db.DB, musicDirs []string) *Library {
+func New(dbc *db.DB, musicFolders []MusicFolder) *Library {
 	return &Library{
 		db:     dbc.DB.DB(),
-		tables: newTables(musicDirs),
+		tables: newTables(musicFolders),
 	}
 }
 
@@ -98,9 +105,9 @@ func (l *Library) syncSome(ctx context.Context) error {
 
 // syncGroup returns the last revision it gave out
 func (l *Library) syncGroup(ctx context.Context, tx *sql.Tx, group rowKeys, revision int64) (int64, error) {
-	before, err := queryHashes(ctx, tx, group)
+	before, err := queryBodies(ctx, tx, group)
 	if err != nil {
-		return 0, fmt.Errorf("get hashes: %w", err)
+		return 0, fmt.Errorf("get rows: %w", err)
 	}
 	now, err := l.table(group.kind).load(ctx, tx, group.userID, group.ids)
 	if err != nil {
@@ -108,27 +115,16 @@ func (l *Library) syncGroup(ctx context.Context, tx *sql.Tx, group rowKeys, revi
 	}
 
 	var changed []int
-	set := func(id int, hash sql.NullInt64) error {
-		if before[id] == hash {
-			return nil
+	for _, id := range group.ids {
+		// rows that don't exist have no body
+		if bytes.Equal(before[id], now[id]) {
+			continue
 		}
 		changed = append(changed, id)
 		revision++
-		_, err := tx.ExecContext(ctx, `INSERT INTO library_rows (kind, user_id, id, revision, hash) VALUES (?, ?, ?, ?, ?)
-			ON CONFLICT DO UPDATE SET revision=excluded.revision, hash=excluded.hash`, group.kind, group.userID, id, revision, hash)
-		return err
-	}
-	for i, id := range now.keys {
-		if err := set(id, sql.NullInt64{Int64: now.hashes[i], Valid: true}); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO library_rows (kind, user_id, id, revision, body) VALUES (?, ?, ?, ?, ?)
+			ON CONFLICT DO UPDATE SET revision=excluded.revision, body=excluded.body`, group.kind, group.userID, id, revision, now[id]); err != nil {
 			return 0, fmt.Errorf("set row: %w", err)
-		}
-	}
-	for _, id := range group.ids {
-		if _, ok := slices.BinarySearch(now.keys, id); ok {
-			continue
-		}
-		if err := set(id, sql.NullInt64{}); err != nil {
-			return 0, fmt.Errorf("remove row: %w", err)
 		}
 	}
 
@@ -195,22 +191,21 @@ func groupRowKeys(keys []rowKey) []rowKeys {
 	return ret
 }
 
-// queryHashes leaves out rows that never existed. the hash of a removed row is null
-func queryHashes(ctx context.Context, q querier, group rowKeys) (map[int]sql.NullInt64, error) {
-	res, err := q.QueryContext(ctx, `SELECT id, hash FROM library_rows
+func queryBodies(ctx context.Context, q querier, group rowKeys) (map[int][]byte, error) {
+	res, err := q.QueryContext(ctx, `SELECT id, body FROM library_rows
 		WHERE kind=? AND user_id=? AND id IN (SELECT value FROM json_each(?))`, group.kind, group.userID, jsonList(group.ids))
 	if err != nil {
 		return nil, err
 	}
 	defer res.Close()
-	ret := map[int]sql.NullInt64{}
+	ret := make(map[int][]byte, len(group.ids))
 	for res.Next() {
 		var id int
-		var hash sql.NullInt64
-		if err := res.Scan(&id, &hash); err != nil {
+		var body []byte
+		if err := res.Scan(&id, &body); err != nil {
 			return nil, err
 		}
-		ret[id] = hash
+		ret[id] = body
 	}
 	return ret, res.Err()
 }

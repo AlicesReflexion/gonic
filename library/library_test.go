@@ -43,7 +43,7 @@ func newFixture(t *testing.T) *fixture {
 	m := mockfs.New(t)
 	m.AddItems()
 	m.ScanAndClean()
-	f := &fixture{MockFS: m, Library: New(m.DB(), []string{m.TmpDir()}), t: t}
+	f := &fixture{MockFS: m, Library: New(m.DB(), []MusicFolder{{"music", m.TmpDir()}}), t: t}
 	f.changes()
 	return f
 }
@@ -54,7 +54,7 @@ func (f *fixture) changes() []string {
 	require.NoError(f.t, f.Sync(f.t.Context()))
 	var changed []struct {
 		Kind, UserID, ID, Revision int
-		Hash                       *int
+		Body                       []byte
 	}
 	require.NoError(f.t, f.DB().Raw(`SELECT * FROM library_rows WHERE revision > ? ORDER BY revision`, f.last).Scan(&changed).Error)
 	var ret []string
@@ -62,7 +62,7 @@ func (f *fixture) changes() []string {
 		require.Greater(f.t, c.Revision, f.last)
 		f.last = c.Revision
 		change := key(db.LibraryKind(c.Kind), c.UserID, c.ID)
-		if c.Hash == nil {
+		if c.Body == nil {
 			change = "-" + change
 		}
 		ret = append(ret, change)
@@ -99,7 +99,7 @@ func TestSyncFirst(t *testing.T) {
 	m := mockfs.New(t)
 	m.AddItems()
 	m.ScanAndClean()
-	f := &fixture{MockFS: m, Library: New(m.DB(), []string{m.TmpDir()}), t: t}
+	f := &fixture{MockFS: m, Library: New(m.DB(), []MusicFolder{{"music", m.TmpDir()}}), t: t}
 	// folders without songs are not albums
 	require.Len(t, f.changes(), 9+3+27)
 	require.Empty(t, f.changes())
@@ -173,7 +173,7 @@ func TestSyncRemoved(t *testing.T) {
 	}
 
 	// removed again is not a change
-	f.exec(`INSERT INTO library_dirty SELECT kind, user_id, id FROM library_rows WHERE hash IS NULL`)
+	f.exec(`INSERT INTO library_dirty SELECT kind, user_id, id FROM library_rows WHERE body IS NULL`)
 	require.Empty(t, f.changes())
 }
 
