@@ -50,73 +50,76 @@ func (l *Library) Sync(ctx context.Context) error {
 	l.syncMu.Lock()
 	defer l.syncMu.Unlock()
 
-	var took time.Duration
-	for {
-		// don't write when there is nothing to do. that would count as a change to the database, and
-		// have us called again
-		var dirty bool
-		if err := l.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM library_dirty)`).Scan(&dirty); err != nil {
-			return fmt.Errorf("check for changes: %w", err)
+	// don't write when there is nothing to do. that would count as a change to the database, and have
+	// us called again
+	var dirty bool
+	if err := l.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM library_dirty)`).Scan(&dirty); err != nil {
+		return fmt.Errorf("check for changes: %w", err)
+	}
+
+	// a chunk that isn't full had everything there was. what a scan adds in the meantime can wait for
+	// the next call, going after it would slow it down
+	for dirty {
+		n, took, err := l.syncSome(ctx)
+		if err != nil {
+			return err
 		}
-		if !dirty {
-			return nil
+		if n < syncChunk {
+			break
 		}
-		// others that want to write don't queue up, they only try again now and then. so with more than
-		// one chunk, let them have the database half of the time
+		// others that want to write don't queue up, they only try again now and then. so let them have
+		// the database half of the time
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-time.After(min(took, maxSyncPause)):
 		}
-		var err error
-		if took, err = l.syncSome(ctx); err != nil {
-			return err
-		}
 	}
+	return nil
 }
 
-// syncSome syncs one chunk, and returns how long others couldn't write
-func (l *Library) syncSome(ctx context.Context) (time.Duration, error) {
+// syncSome syncs one chunk. it returns its size, and how long others couldn't write
+func (l *Library) syncSome(ctx context.Context) (int, time.Duration, error) {
 	tx, err := l.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, fmt.Errorf("begin: %w", err)
+		return 0, 0, fmt.Errorf("begin: %w", err)
 	}
 	defer tx.Rollback() //nolint:errcheck
 
 	// start with a write. a transaction that starts with a read fails if someone else writes before
 	// it does, while this one waits for its turn
 	if _, err := tx.ExecContext(ctx, `UPDATE library_state SET revision=revision`); err != nil {
-		return 0, fmt.Errorf("lock: %w", err)
+		return 0, 0, fmt.Errorf("lock: %w", err)
 	}
 	start := time.Now()
 	var revision int64
 	if err := tx.QueryRowContext(ctx, `SELECT revision FROM library_state`).Scan(&revision); err != nil {
-		return 0, fmt.Errorf("get revision: %w", err)
+		return 0, 0, fmt.Errorf("get revision: %w", err)
 	}
 
 	// from the end, as what belongs to users is there. that way a new star doesn't wait for a big scan
 	dirty, err := queryRowKeys(ctx, tx, `SELECT kind, user_id, id FROM library_dirty
 		ORDER BY kind DESC, user_id DESC, id DESC LIMIT ?`, syncChunk)
 	if err != nil {
-		return 0, fmt.Errorf("get dirty rows: %w", err)
+		return 0, 0, fmt.Errorf("get dirty rows: %w", err)
 	}
 	for _, group := range groupRowKeys(dirty) {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM library_dirty
 			WHERE kind=? AND user_id=? AND id IN (SELECT value FROM json_each(?))`, group.kind, group.userID, jsonList(group.ids)); err != nil {
-			return 0, fmt.Errorf("delete dirty rows: %w", err)
+			return 0, 0, fmt.Errorf("delete dirty rows: %w", err)
 		}
 		if revision, err = l.syncGroup(ctx, tx, group, revision); err != nil {
-			return 0, err
+			return 0, 0, err
 		}
 	}
 
 	if _, err := tx.ExecContext(ctx, `UPDATE library_state SET revision=?`, revision); err != nil {
-		return 0, fmt.Errorf("set revision: %w", err)
+		return 0, 0, fmt.Errorf("set revision: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("commit: %w", err)
+		return 0, 0, fmt.Errorf("commit: %w", err)
 	}
-	return time.Since(start), nil
+	return len(dirty), time.Since(start), nil
 }
 
 // syncGroup returns the last revision it gave out
