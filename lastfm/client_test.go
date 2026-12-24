@@ -567,6 +567,39 @@ func TestScrobble(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestScrobbleIgnored(t *testing.T) {
+	t.Parallel()
+
+	for code, later := range map[int]bool{0: false, 1: false, 2: false, 3: false, 4: true, 5: true} {
+		client := lastfm.NewClientCustom(
+			"agent",
+			mockclient.New(t, func(w http.ResponseWriter, _ *http.Request) {
+				fmt.Fprintf(w, `<lfm status="ok"><scrobbles accepted="0" ignored="1"><scrobble>
+					<track corrected="0">title</track><artist corrected="0">artist</artist><timestamp>1</timestamp>
+					<ignoredMessage code="%d"></ignoredMessage></scrobble></scrobbles></lfm>`, code)
+			}),
+			func() (string, string, string, error) { return "apiKey1", "secret1", "", nil },
+		)
+		err := client.Scrobble(t.Context(), db.User{LastFMSession: "session"}, scrobble.Track{}, time.Now(), true)
+		if later {
+			require.ErrorIs(t, err, scrobble.ErrLater)
+		} else {
+			require.NoError(t, err)
+		}
+	}
+}
+
+func TestErrorsHideSession(t *testing.T) {
+	t.Parallel()
+
+	client := lastfm.NewClient("agent", func() (string, string, string, error) { return "apiKey1", "secret1", "", nil })
+	client.BaseURL = "http://127.0.0.1:0/"
+	err := client.Scrobble(t.Context(), db.User{LastFMSession: "mySession"}, scrobble.Track{}, time.Now(), true)
+	require.ErrorContains(t, err, "dial")
+	require.NotContains(t, err.Error(), "mySession")
+	require.NotContains(t, err.Error(), "apiKey1")
+}
+
 func TestScrobbleErrorsWithoutLastFMSession(t *testing.T) {
 	t.Parallel()
 

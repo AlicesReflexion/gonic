@@ -44,9 +44,6 @@ func NewQueue(dbc *db.DB, scrobblers []Scrobbler) *Queue {
 // Add queues a track for every service the user has. call Kick once the transaction is committed
 func (q *Queue) Add(ctx context.Context, tx *sql.Tx, user *db.User, track Track, stamp time.Time, submission bool) error {
 	now := time.Now()
-	if track.Track == "" || (!submission && nowPlayingEnded(track, stamp, now)) {
-		return nil
-	}
 	encoded, err := json.Marshal(track)
 	if err != nil {
 		return fmt.Errorf("encode track: %w", err)
@@ -60,6 +57,9 @@ func (q *Queue) Add(ctx context.Context, tx *sql.Tx, user *db.User, track Track,
 			if _, err := tx.ExecContext(ctx, `DELETE FROM scrobble_queue WHERE user_id=? AND service=? AND NOT submission`, user.ID, s.Name()); err != nil {
 				return fmt.Errorf("delete last playing: %w", err)
 			}
+		}
+		if track.Track == "" || (!submission && nowPlayingEnded(track, stamp, now)) {
+			continue
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO scrobble_queue (user_id, service, track, time, submission, created) VALUES (?, ?, ?, ?, ?, ?)`,
 			user.ID, s.Name(), string(encoded), stamp.UnixMilli(), submission, now.UnixMilli()); err != nil {
@@ -109,20 +109,24 @@ func (q *Queue) run(ctx context.Context, s Scrobbler, kick <-chan struct{}) {
 		if sent {
 			continue
 		}
-
-		next := maxWait
-		if err != nil {
-			next = minWait
-		}
-		for _, w := range waits {
-			next = min(next, time.Until(w.until))
-		}
 		select {
 		case <-ctx.Done():
 		case <-kick:
-		case <-time.After(next):
+		case <-time.After(pause(waits, err)):
 		}
 	}
+}
+
+// pause is how long to do nothing, after there was nothing to do or an error of the database
+func pause(waits map[int]wait, err error) time.Duration {
+	if err != nil {
+		return minWait
+	}
+	next := maxWait
+	for _, w := range waits {
+		next = min(next, time.Until(w.until))
+	}
+	return next
 }
 
 // sendNext returns whether there was something to do. it is false after a failure of the database

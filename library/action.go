@@ -153,18 +153,29 @@ func (l *Library) play(ctx context.Context, tx *sql.Tx, user *db.User, action Ac
 	track.Duration = time.Duration(length) * time.Second
 
 	submission := action.Type == ActionPlay
-	count := 0
-	if submission {
-		count = 1
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO track_plays (user_id, track_id, time, count, length) VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT DO UPDATE SET count=count+excluded.count, length=length+excluded.length,
-			time=iif(unixepoch(excluded.time, 'subsec')>coalesce(unixepoch(time, 'subsec'), 0), excluded.time, time)`,
-		user.ID, id, action.Time, count, count*length); err != nil {
+	if err := SavePlay(ctx, tx, user.ID, id, length, action.Time, submission); err != nil {
 		return fmt.Errorf("save play: %w", err)
 	}
 	if err := l.scrobbles.Add(ctx, tx, user, track, action.Time, submission); err != nil {
 		return fmt.Errorf("queue scrobble: %w", err)
 	}
 	return nil
+}
+
+// SavePlay updates what is known about a user's plays of a track. it only counts as one if it is a
+// submission, and not just playing now
+func SavePlay(ctx context.Context, dbtx execer, userID, trackID, length int, stamp time.Time, submission bool) error {
+	count := 0
+	if submission {
+		count = 1
+	}
+	_, err := dbtx.ExecContext(ctx, `INSERT INTO track_plays (user_id, track_id, time, count, length) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT DO UPDATE SET count=count+excluded.count, length=length+excluded.length,
+			time=iif(unixepoch(excluded.time, 'subsec')>coalesce(unixepoch(time, 'subsec'), 0), excluded.time, time)`,
+		userID, trackID, stamp, count, count*length)
+	return err
+}
+
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }

@@ -15,6 +15,13 @@ type (
 		SimilarArtists SimilarArtists `xml:"similarartists"`
 		LovedTracks    LovedTracks    `xml:"lovedtracks"`
 		User           User           `xml:"user"`
+		Scrobbles      Scrobbles      `xml:"scrobbles"`
+	}
+
+	Scrobbles struct {
+		Scrobble struct {
+			IgnoredMessage Error `xml:"ignoredMessage"`
+		} `xml:"scrobble"`
 	}
 
 	Session struct {

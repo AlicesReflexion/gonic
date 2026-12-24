@@ -28,6 +28,8 @@ type service struct {
 	mu   sync.Mutex
 	errs map[string]error // by track
 	sent []string
+
+	during func() // the request
 }
 
 func (s *service) Name() string                          { return s.name }
@@ -36,6 +38,9 @@ func (s *service) IsUserAuthenticated(user db.User) bool { return user.LastFMSes
 func (s *service) Scrobble(_ context.Context, user db.User, track Track, stamp time.Time, submission bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.during != nil {
+		s.during()
+	}
 	s.sent = append(s.sent, fmt.Sprintf("%s %s %d %t", user.Name, track.Track, stamp.Unix(), submission))
 	return s.errs[track.Track]
 }
@@ -176,6 +181,8 @@ func TestQueueNowPlaying(t *testing.T) {
 	f.add(0, "skipped", now, false)
 	f.add(0, "ended", now.Add(-time.Hour), false)
 	f.add(0, "playing", now, false)
+	f.add(1, "skipped", now, false)
+	f.add(1, "ended", now.Add(-time.Hour), false)
 	require.Equal(t, []string{fmt.Sprintf("one playing %d false", now.Unix()), "one played 1 true"}, f.sendAll(map[int]wait{}))
 
 	// it can end while it is in the queue
@@ -184,6 +191,32 @@ func TestQueueNowPlaying(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, f.sendAll(map[int]wait{}))
 	require.Zero(t, f.queued())
+}
+
+func TestQueueReplacedWhileSending(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	now := time.Now()
+	f.add(0, "first", now, false)
+	f.a.during = func() {
+		f.a.during = nil
+		f.add(0, "second", now, false)
+	}
+	sent, err := f.sendNext(t.Context(), f.a, map[int]wait{})
+	require.NoError(t, err)
+	require.True(t, sent)
+	require.Equal(t, 1, f.queued())
+	require.Len(t, f.sendAll(map[int]wait{}), 2)
+}
+
+func TestQueuePause(t *testing.T) {
+	t.Parallel()
+	over, waiting := wait{until: time.Now().Add(-time.Hour)}, wait{until: time.Now().Add(time.Minute)}
+	require.Equal(t, maxWait, pause(nil, nil))
+	require.LessOrEqual(t, pause(map[int]wait{1: over, 2: waiting}, nil), time.Duration(0))
+	require.InDelta(t, time.Minute, pause(map[int]wait{2: waiting}, nil), float64(5*time.Second))
+	// not at once after an error, which most likely left the wait as it is
+	require.Equal(t, minWait, pause(map[int]wait{1: over}, errors.New("database error")))
 }
 
 // nothing is left to send to the user once their wait is over

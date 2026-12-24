@@ -42,6 +42,12 @@ func (e *APIError) Unwrap() error {
 	return ErrLastFM
 }
 
+// why a scrobble was ignored
+const (
+	ignoredTooNew     = 4
+	ignoredDailyLimit = 5
+)
+
 // Is makes invalid parameters (6) a scrobble.ErrRejected
 func (e *APIError) Is(target error) bool {
 	return target == scrobble.ErrRejected && e.Code == 6
@@ -363,8 +369,16 @@ func (c *Client) Scrobble(ctx context.Context, user db.User, track scrobble.Trac
 	params.Add("api_key", apiKey)
 	params.Add("api_sig", GetParamSignature(params, secret))
 
-	_, err = c.makeRequestContext(ctx, http.MethodPost, params)
-	return err
+	resp, err := c.makeRequestContext(ctx, http.MethodPost, params)
+	if err != nil {
+		return err
+	}
+	// the other codes are about the track itself
+	switch ignored := resp.Scrobbles.Scrobble.IgnoredMessage; ignored.Code {
+	case ignoredTooNew, ignoredDailyLimit:
+		return fmt.Errorf("%w: ignored with code %d: %w", ErrLastFM, ignored.Code, scrobble.ErrLater)
+	}
+	return nil
 }
 
 func (c *Client) LoveTrack(user *db.User, track *db.Track) error {
@@ -432,6 +446,9 @@ func (c *Client) makeRequestContext(ctx context.Context, method string, params u
 	}
 
 	resp, err := c.httpClient.Do(req)
+	if urlErr := (*url.Error)(nil); errors.As(err, &urlErr) {
+		err = urlErr.Err // without the URL, which has the user's session
+	}
 	if err != nil {
 		return LastFM{}, fmt.Errorf("get: %w", err)
 	}

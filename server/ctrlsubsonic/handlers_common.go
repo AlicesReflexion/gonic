@@ -24,6 +24,7 @@ import (
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/fileutil"
+	"go.senan.xyz/gonic/library"
 	"go.senan.xyz/gonic/scanner"
 	"go.senan.xyz/gonic/scrobble"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/params"
@@ -95,7 +96,7 @@ func (c *Controller) ServeScrobble(r *http.Request) *spec.Response {
 		scrobbleTrack.MusicBrainzID = track.TagBrainzID
 		scrobbleTrack.MusicBrainzReleaseID = track.Album.TagBrainzID
 
-		if err := scrobbleStatsUpdateTrack(c.dbc, &track, user.ID, optStamp, optSubmission); err != nil {
+		if err := library.SavePlay(context.Background(), c.dbc.DB.DB(), user.ID, track.ID, track.Length, optStamp, optSubmission); err != nil {
 			return spec.NewError(0, "error updating stats: %v", err)
 		}
 
@@ -126,7 +127,7 @@ func (c *Controller) ServeScrobble(r *http.Request) *spec.Response {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			if err := c.scrobblers[i].Scrobble(context.Background(), *user, scrobbleTrack, optStamp, optSubmission); err != nil {
+			if err := c.scrobblers[i].Scrobble(context.Background(), *user, scrobbleTrack, optStamp, optSubmission); err != nil && !errors.Is(err, scrobble.ErrLater) {
 				scrobbleErrs[i] = err
 			}
 		}(i)
@@ -760,26 +761,6 @@ func lyricsFromFileUnsynced(track db.Track) (*spec.StructuredLyrics, error) {
 	r.Lines = lines
 
 	return &r, nil
-}
-
-func scrobbleStatsUpdateTrack(dbc *db.DB, track *db.Track, userID int, playTime time.Time, submission bool) error {
-	var play db.TrackPlay
-	if err := dbc.Where("track_id=? AND user_id=?", track.ID, userID).First(&play).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		return fmt.Errorf("find stat: %w", err)
-	}
-	play.TrackID = track.ID
-	play.UserID = userID
-	if submission {
-		play.Count++
-		play.Length += track.Length
-	}
-	if playTime.After(play.Time) {
-		play.Time = playTime
-	}
-	if err := dbc.Save(&play).Error; err != nil {
-		return fmt.Errorf("save stat: %w", err)
-	}
-	return nil
 }
 
 func scrobbleStatsUpdatePodcastEpisode(dbc *db.DB, peID int) error {
