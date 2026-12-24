@@ -59,7 +59,7 @@ func NewAlbumByTags(a *AlbumRow, credits []*db.AlbumCredit) *Album {
 		Tracks:        []*TrackChild{},
 		AverageRating: a.AverageRating,
 		IsCompilation: a.TagCompilation,
-		ReleaseTypes:  formatReleaseTypes(a.TagReleaseType),
+		ReleaseTypes:  FormatReleaseTypes(a.TagReleaseType),
 		MusicBrainzID: a.TagBrainzID,
 		Version:       a.TagVersion,
 		RecordLabels:  []*RecordLabel{},

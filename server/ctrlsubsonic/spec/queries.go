@@ -46,10 +46,10 @@ const artistRolesColumn = `(
 	)
 ) roles`
 
-// cover_album_id is a fallback cover for artists with no lastfm image: prefer their most recent
+// ArtistCoverAlbumID is a fallback cover for artists with no lastfm image: prefer their most recent
 // album-artist album that has a cover, else any album they're credited on. the album-artist arm
 // short-circuits the coalesce so it stays cheap for the (album-artist only) browse lists
-const artistCoverAlbumIDColumn = `coalesce(
+const ArtistCoverAlbumID = `coalesce(
 	(SELECT albums.id FROM albums
 		JOIN album_credits ON album_credits.album_id=albums.id
 		WHERE album_credits.artist_id=artists.id AND album_credits.role='albumartist' AND albums.cover<>''
@@ -64,7 +64,9 @@ const artistCoverAlbumIDColumn = `coalesce(
 	)
 	ORDER BY albums.tag_year DESC, albums.id
 	LIMIT 1)
-) cover_album_id`
+)`
+
+const artistCoverAlbumIDColumn = ArtistCoverAlbumID + ` cover_album_id`
 
 func ArtistWithRoles(q *gorm.DB) *gorm.DB {
 	return q.Select([]string{"artists.*", artistAverageRatingColumn, artistRolesColumn, artistCoverAlbumIDColumn})

@@ -93,6 +93,16 @@ func (m *MockFS) ScanAndClean() *scanner.State {
 	return st
 }
 
+func (m *MockFS) FullScanAndClean() *scanner.State {
+	m.t.Helper()
+
+	st, err := m.scanner.ScanAndClean(scanner.ScanOptions{IsFull: true})
+	if err != nil {
+		m.t.Fatalf("error full scan and cleaning: %v", err)
+	}
+	return st
+}
+
 func (m *MockFS) ScanAndCleanErr() (*scanner.State, error) {
 	m.t.Helper()
 

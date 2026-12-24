@@ -687,7 +687,8 @@ func formatExt(ext string) string {
 	return strings.TrimPrefix(ext, ".")
 }
 
-func formatReleaseTypes(types string) []string {
+// FormatReleaseTypes splits a comma separated release type tag
+func FormatReleaseTypes(types string) []string {
 	parts := strings.Split(types, ",")
 	if len(parts) == 0 {
 		return []string{}
