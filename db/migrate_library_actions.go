@@ -23,7 +23,7 @@ func migrateLibraryActions(tx *gorm.DB, _ MigrationContext) error {
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 			service TEXT NOT NULL, track TEXT NOT NULL, time INTEGER NOT NULL, submission BOOLEAN NOT NULL,
-			created INTEGER NOT NULL, failures INTEGER NOT NULL DEFAULT 0
+			created INTEGER NOT NULL, failures INTEGER NOT NULL DEFAULT 0, retry INTEGER NOT NULL DEFAULT 0
 		)`,
 		`CREATE INDEX idx_scrobble_queue_user_id ON scrobble_queue (user_id)`,
 	} {

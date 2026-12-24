@@ -101,6 +101,13 @@ func (f *fixture) queued() (n int) {
 	return n
 }
 
+// retry ends the waits of all tracks, but not those of users
+func (f *fixture) retry() {
+	f.t.Helper()
+	_, err := f.dbc.DB.DB().Exec(`UPDATE scrobble_queue SET retry=0`)
+	require.NoError(f.t, err)
+}
+
 func TestQueueRun(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -137,11 +144,22 @@ func TestQueueFailures(t *testing.T) {
 	require.Equal(t, 1, first.failures)
 	require.WithinDuration(t, time.Now().Add(minWait), first.until, 5*time.Second)
 
-	// and next time it is the turn of another track. it goes well, so the bad one gets another chance
+	// and next time it is the turn of another track. the bad one waits by itself, and not only for a
+	// moment because others go well
 	waits[f.users[0].ID] = wait{failures: 5}
-	require.Equal(t, []string{"one good 2 true", "one bad 1 true"}, f.sendAll(waits))
-	require.Equal(t, 1, waits[f.users[0].ID].failures)
+	require.Equal(t, []string{"one good 2 true"}, f.sendAll(waits))
+	require.Empty(t, waits)
+	for _, expected := range []time.Duration{2 * minWait, 4 * minWait} {
+		f.retry()
+		require.Equal(t, []string{"one bad 1 true"}, f.sendAll(waits))
+		require.Equal(t, 1, waits[f.users[0].ID].failures)
+		var retry int64
+		require.NoError(t, f.dbc.DB.DB().QueryRow(`SELECT retry FROM scrobble_queue WHERE service='a'`).Scan(&retry))
+		require.WithinDuration(t, time.Now().Add(expected), time.UnixMilli(retry), 5*time.Second)
+		clear(waits)
+	}
 
+	f.retry()
 	waits[f.users[0].ID] = wait{failures: 50}
 	require.Equal(t, []string{"one bad 1 true"}, f.sendAll(waits))
 	require.WithinDuration(t, time.Now().Add(maxWait), waits[f.users[0].ID].until, 5*time.Second)
@@ -149,6 +167,7 @@ func TestQueueFailures(t *testing.T) {
 	// too old
 	_, err := f.dbc.DB.DB().Exec(`UPDATE scrobble_queue SET created=?`, time.Now().Add(-maxAge-time.Hour).UnixMilli())
 	require.NoError(t, err)
+	f.retry()
 	waits[f.users[0].ID] = wait{failures: 1}
 	require.Empty(t, f.sendAll(waits))
 	require.Zero(t, f.queued())
@@ -186,6 +205,7 @@ func TestQueueLinkedAgain(t *testing.T) {
 	require.Equal(t, 2, f.queued())
 	link("new session")
 	require.Empty(t, f.sendAll(waits))
+	f.retry()
 	waits[f.users[0].ID] = wait{failures: 1} // which is over
 	require.ElementsMatch(t, []string{"one first 1 true", "one second 2 true"}, f.sendAll(waits))
 	require.Zero(t, f.queued())
@@ -240,6 +260,7 @@ func TestQueueNowPlayingFails(t *testing.T) {
 
 	next := func() []string {
 		t.Helper()
+		f.retry()
 		waits[f.users[0].ID] = wait{failures: 1}
 		return f.sendAll(waits)
 	}

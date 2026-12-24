@@ -13,6 +13,8 @@ import (
 	"net/http/httputil"
 	"time"
 
+	"golang.org/x/time/rate"
+
 	"go.senan.xyz/gonic"
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/scrobble"
@@ -33,6 +35,7 @@ var ErrListenBrainz = errors.New("listenbrainz error")
 type Client struct {
 	userAgent  string
 	httpClient *http.Client
+	limiter    *rate.Limiter
 }
 
 func NewClient(userAgent string) *Client {
@@ -50,7 +53,8 @@ func NewClient(userAgent string) *Client {
 }
 
 func NewClientCustom(userAgent string, httpClient *http.Client) *Client {
-	return &Client{userAgent: userAgent, httpClient: httpClient}
+	// it allows 30 requests in 10 seconds, which a queue of plays could go over
+	return &Client{userAgent: userAgent, httpClient: httpClient, limiter: rate.NewLimiter(2, 10)}
 }
 
 func (c *Client) IsUserAuthenticated(user db.User) bool {
@@ -104,6 +108,9 @@ func (c *Client) Scrobble(ctx context.Context, user db.User, track scrobble.Trac
 	req.Header.Add("Content-Type", "application/json")
 	req.Header.Add("Authorization", authHeader)
 
+	if err := c.limiter.Wait(ctx); err != nil {
+		return fmt.Errorf("wait for limiter: %w", err)
+	}
 	resp, err := c.httpClient.Do(req) //nolint:gosec // user configures their own listenbrainz instance url
 	if err != nil {
 		return fmt.Errorf("http post: %w", err)
