@@ -256,7 +256,7 @@ func TestChangesRestoredBetweenPages(t *testing.T) {
 	dbc, err := db.New(backup, nil, false)
 	require.NoError(t, err)
 	defer dbc.Close()
-	f.Library, err = New(t.Context(), dbc, []MusicFolder{{"music", f.TmpDir()}})
+	f.Library, err = New(t.Context(), dbc, []MusicFolder{{"music", f.TmpDir()}}, nil)
 	require.NoError(t, err)
 	_, err = f.Changes(t.Context(), 1, page.Revision)
 	require.ErrorIs(t, err, ErrReset)
@@ -335,7 +335,7 @@ func TestReset(t *testing.T) {
 	// and neither is another configuration, which can also add rows that weren't there before
 	c = f.newClient(1)
 	f.exec(`DELETE FROM library_rows WHERE kind=?`, al)
-	lib, err := New(t.Context(), f.DB(), []MusicFolder{{"renamed", f.TmpDir()}})
+	lib, err := New(t.Context(), f.DB(), []MusicFolder{{"renamed", f.TmpDir()}}, nil)
 	require.NoError(t, err)
 	f.Library = lib
 	c.requireReset()

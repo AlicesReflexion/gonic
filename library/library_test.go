@@ -15,6 +15,7 @@ import (
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/mockfs"
+	"go.senan.xyz/gonic/scrobble"
 )
 
 func TestMain(m *testing.M) {
@@ -53,7 +54,7 @@ func newFixture(t *testing.T) *fixture {
 func (f *fixture) restart() {
 	f.t.Helper()
 	var err error
-	f.Library, err = New(f.t.Context(), f.DB(), []MusicFolder{{"music", f.TmpDir()}})
+	f.Library, err = New(f.t.Context(), f.DB(), []MusicFolder{{"music", f.TmpDir()}}, scrobble.NewQueue(f.DB(), nil))
 	require.NoError(f.t, err)
 }
 

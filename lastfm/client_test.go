@@ -563,7 +563,7 @@ func TestScrobble(t *testing.T) {
 
 	stamp := time.Date(2023, 8, 12, 12, 34, 1, 200, time.UTC)
 
-	err := client.Scrobble(user, track, stamp, true)
+	err := client.Scrobble(t.Context(), user, track, stamp, true)
 	require.NoError(t, err)
 }
 
@@ -574,7 +574,7 @@ func TestScrobbleErrorsWithoutLastFMSession(t *testing.T) {
 		return "", "", "", nil
 	})
 
-	err := client.Scrobble(db.User{}, scrobble.Track{}, time.Now(), false)
+	err := client.Scrobble(t.Context(), db.User{}, scrobble.Track{}, time.Now(), false)
 	require.ErrorIs(t, err, lastfm.ErrNoUserSession)
 }
 
@@ -589,7 +589,7 @@ func TestScrobbleFailsWithoutLastFMAPIKey(t *testing.T) {
 		return "", "", "", fmt.Errorf("no keys")
 	})
 
-	err := scrobbler.Scrobble(user, scrobble.Track{}, time.Now(), false)
+	err := scrobbler.Scrobble(t.Context(), user, scrobble.Track{}, time.Now(), false)
 
 	require.Error(t, err)
 }

@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/scrobble"
 )
 
 // syncChunk is how many rows Sync looks at in one transaction. others can't write meanwhile
@@ -40,6 +41,7 @@ type Library struct {
 	musicFolders []MusicFolder
 	tables       []*table
 	generation   string
+	scrobbles    *scrobble.Queue
 
 	syncMu sync.Mutex
 
@@ -48,12 +50,13 @@ type Library struct {
 	files   map[int]file // by user
 }
 
-func New(ctx context.Context, dbc *db.DB, musicFolders []MusicFolder) (*Library, error) {
+func New(ctx context.Context, dbc *db.DB, musicFolders []MusicFolder, scrobbles *scrobble.Queue) (*Library, error) {
 	l := &Library{
 		db:           dbc.DB.DB(),
 		musicFolders: musicFolders,
 		tables:       newTables(musicFolders),
 		generation:   rand.Text(),
+		scrobbles:    scrobbles,
 		files:        map[int]file{},
 	}
 	if err := l.start(ctx); err != nil {
@@ -111,6 +114,9 @@ func (l *Library) start(ctx context.Context) error {
 
 	if _, err := tx.ExecContext(ctx, `INSERT INTO library_generations (id, revision) SELECT ?, revision FROM library_state`, l.generation); err != nil {
 		return fmt.Errorf("add generation: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM library_messages WHERE created<?`, time.Now().Add(-messageMaxAge).UnixMilli()); err != nil {
+		return fmt.Errorf("delete old messages: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)

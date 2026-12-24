@@ -114,6 +114,7 @@ func (db *DB) Migrate(ctx MigrationContext) error {
 		construct(ctx, "202612161200", migrateArtistSortNames),
 		construct(ctx, "202612171200", migrateAlbumAnimatedCover),
 		construct(ctx, "202612241200", migrateLibraryChanges),
+		construct(ctx, "202612241300", migrateLibraryActions),
 	}
 
 	return gormigrate.

@@ -37,6 +37,7 @@ func TestScrobble(t *testing.T) {
 	)
 
 	err := client.Scrobble(
+		t.Context(),
 		db.User{ListenBrainzURL: "https://listenbrainz.org", ListenBrainzToken: "token1"},
 		scrobble.Track{
 			Track:                "title",
@@ -70,6 +71,7 @@ func TestScrobbleUnauthorized(t *testing.T) {
 	)
 
 	err := client.Scrobble(
+		t.Context(),
 		db.User{ListenBrainzURL: "https://listenbrainz.org", ListenBrainzToken: "token1"},
 		scrobble.Track{Track: "title", Artist: "artist", Album: "album", TrackNumber: 1},
 		time.Now(),
@@ -95,6 +97,7 @@ func TestScrobbleServerError(t *testing.T) {
 	)
 
 	err := client.Scrobble(
+		t.Context(),
 		db.User{ListenBrainzURL: "https://listenbrainz.org", ListenBrainzToken: "token1"},
 		scrobble.Track{Track: "title", Artist: "artist", Album: "album", TrackNumber: 1},
 		time.Now(),

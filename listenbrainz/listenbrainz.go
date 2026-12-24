@@ -2,6 +2,7 @@ package listenbrainz
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
@@ -53,7 +54,11 @@ func (c *Client) IsUserAuthenticated(user db.User) bool {
 	return user.ListenBrainzURL != "" && user.ListenBrainzToken != ""
 }
 
-func (c *Client) Scrobble(user db.User, track scrobble.Track, stamp time.Time, submission bool) error {
+func (c *Client) Name() string {
+	return "listenbrainz"
+}
+
+func (c *Client) Scrobble(ctx context.Context, user db.User, track scrobble.Track, stamp time.Time, submission bool) error {
 	payload := &Payload{
 		TrackMetadata: &TrackMetadata{
 			AdditionalInfo: &AdditionalInfo{
@@ -68,26 +73,26 @@ func (c *Client) Scrobble(user db.User, track scrobble.Track, stamp time.Time, s
 			ReleaseName: track.Album,
 		},
 	}
-	scrobble := Scrobble{
+	listen := Scrobble{
 		Payload: []*Payload{payload},
 	}
 
-	if submission && len(scrobble.Payload) > 0 {
-		scrobble.ListenType = listenTypeSingle
-		scrobble.Payload[0].ListenedAt = int(stamp.Unix())
+	if submission && len(listen.Payload) > 0 {
+		listen.ListenType = listenTypeSingle
+		listen.Payload[0].ListenedAt = int(stamp.Unix())
 	} else {
-		scrobble.ListenType = listenTypePlayingNow
+		listen.ListenType = listenTypePlayingNow
 	}
 
 	var payloadBuf bytes.Buffer
-	if err := json.NewEncoder(&payloadBuf).Encode(scrobble); err != nil {
+	if err := json.NewEncoder(&payloadBuf).Encode(listen); err != nil {
 		return err
 	}
 
 	submitURL := fmt.Sprintf("%s%s", user.ListenBrainzURL, submitPath)
 	authHeader := fmt.Sprintf("Token %s", user.ListenBrainzToken)
 
-	req, err := http.NewRequest(http.MethodPost, submitURL, &payloadBuf)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, submitURL, &payloadBuf)
 	if err != nil {
 		return fmt.Errorf("create submit request: %w", err)
 	}
@@ -108,6 +113,9 @@ func (c *Client) Scrobble(user db.User, track scrobble.Track, stamp time.Time, s
 	case resp.StatusCode >= 400:
 		respBytes, _ := httputil.DumpResponse(resp, true)
 		log.Printf("received bad listenbrainz response:\n%s", string(respBytes))
+		if resp.StatusCode == http.StatusBadRequest {
+			return fmt.Errorf(">= 400: %d: %w: %w", resp.StatusCode, ErrListenBrainz, scrobble.ErrRejected)
+		}
 		return fmt.Errorf(">= 400: %d: %w", resp.StatusCode, ErrListenBrainz)
 	}
 	return nil

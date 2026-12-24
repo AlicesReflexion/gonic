@@ -1,0 +1,196 @@
+package scrobble
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/deps"
+)
+
+func TestMain(m *testing.M) {
+	log.SetOutput(io.Discard)
+	os.Exit(m.Run())
+}
+
+type service struct {
+	name string
+
+	mu   sync.Mutex
+	errs map[string]error // by track
+	sent []string
+}
+
+func (s *service) Name() string                          { return s.name }
+func (s *service) IsUserAuthenticated(user db.User) bool { return user.LastFMSession != "" }
+
+func (s *service) Scrobble(_ context.Context, user db.User, track Track, stamp time.Time, submission bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sent = append(s.sent, fmt.Sprintf("%s %s %d %t", user.Name, track.Track, stamp.Unix(), submission))
+	return s.errs[track.Track]
+}
+
+func (s *service) take() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sent := s.sent
+	s.sent = nil
+	return sent
+}
+
+type fixture struct {
+	*Queue
+	t     *testing.T
+	a, b  *service
+	users []*db.User
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	dbc, err := db.NewMock(deps.DBDriverOptions())
+	require.NoError(t, err)
+	t.Cleanup(func() { dbc.Close() })
+	f := &fixture{t: t, a: &service{name: "a", errs: map[string]error{}}, b: &service{name: "b", errs: map[string]error{}}}
+	f.Queue = NewQueue(dbc, []Scrobbler{f.a, f.b})
+	for _, name := range []string{"one", "two"} {
+		user := &db.User{Name: name, Password: name, LastFMSession: "session"}
+		require.NoError(t, dbc.Create(user).Error)
+		f.users = append(f.users, user)
+	}
+	return f
+}
+
+func (f *fixture) add(user int, track string, stamp time.Time, submission bool) {
+	f.t.Helper()
+	tx, err := f.dbc.DB.DB().Begin()
+	require.NoError(f.t, err)
+	require.NoError(f.t, f.Add(f.t.Context(), tx, f.users[user], Track{Track: track, Duration: 3 * time.Minute}, stamp, submission))
+	require.NoError(f.t, tx.Commit())
+}
+
+// sendAll sends to service a until there is nothing to do
+func (f *fixture) sendAll(waits map[int]wait) []string {
+	f.t.Helper()
+	for {
+		sent, err := f.sendNext(f.t.Context(), f.a, waits)
+		require.NoError(f.t, err)
+		if !sent {
+			return f.a.take()
+		}
+	}
+}
+
+func (f *fixture) queued() (n int) {
+	f.t.Helper()
+	require.NoError(f.t, f.dbc.DB.DB().QueryRow(`SELECT count(*) FROM scrobble_queue WHERE service='a'`).Scan(&n))
+	return n
+}
+
+func TestQueueRun(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.add(0, "before", time.Unix(1000, 0), true)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error)
+	go func() { done <- f.Run(ctx) }()
+	for _, s := range []*service{f.a, f.b} {
+		require.Eventually(t, func() bool { return len(s.take()) == 1 }, 5*time.Second, time.Millisecond)
+	}
+	f.add(1, "after", time.Unix(2000, 0), true)
+	f.Kick()
+	for _, s := range []*service{f.a, f.b} {
+		require.Eventually(t, func() bool { return len(s.take()) == 1 }, 5*time.Second, time.Millisecond)
+	}
+	cancel()
+	require.ErrorIs(t, <-done, context.Canceled)
+}
+
+func TestQueueFailures(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	waits := map[int]wait{}
+	f.a.errs["bad"] = errors.New("some error")
+
+	// other users aren't affected
+	f.add(0, "bad", time.Unix(1, 0), true)
+	f.add(0, "good", time.Unix(2, 0), true)
+	f.add(1, "good", time.Unix(3, 0), true)
+	require.Equal(t, []string{"one bad 1 true", "two good 3 true"}, f.sendAll(waits))
+	require.Equal(t, 2, f.queued())
+	first := waits[f.users[0].ID]
+	require.Equal(t, 1, first.failures)
+	require.WithinDuration(t, time.Now().Add(minWait), first.until, 5*time.Second)
+
+	// and next time it is the turn of another track. it goes well, so the bad one gets another chance
+	waits[f.users[0].ID] = wait{failures: 5}
+	require.Equal(t, []string{"one good 2 true", "one bad 1 true"}, f.sendAll(waits))
+	require.Equal(t, 1, waits[f.users[0].ID].failures)
+
+	waits[f.users[0].ID] = wait{failures: 50}
+	require.Equal(t, []string{"one bad 1 true"}, f.sendAll(waits))
+	require.WithinDuration(t, time.Now().Add(maxWait), waits[f.users[0].ID].until, 5*time.Second)
+
+	// too old
+	_, err := f.dbc.DB.DB().Exec(`UPDATE scrobble_queue SET created=?`, time.Now().Add(-maxAge-time.Hour).UnixMilli())
+	require.NoError(t, err)
+	waits[f.users[0].ID] = wait{failures: 1}
+	require.Empty(t, f.sendAll(waits))
+	require.Zero(t, f.queued())
+}
+
+func TestQueueRejected(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	waits := map[int]wait{}
+	f.a.errs["bad"] = fmt.Errorf("invalid: %w", ErrRejected)
+	f.add(0, "bad", time.Unix(1, 0), true)
+	require.Len(t, f.sendAll(waits), 1)
+	require.Empty(t, waits)
+	require.Zero(t, f.queued())
+
+	// tracks without a title, and users that are logged out
+	f.add(0, "", time.Unix(1, 0), true)
+	require.Zero(t, f.queued())
+	f.add(0, "good", time.Unix(1, 0), true)
+	require.NoError(t, f.dbc.Model(f.users[0]).Update("last_fm_session", "").Error)
+	require.Empty(t, f.sendAll(waits))
+	require.Zero(t, f.queued())
+}
+
+func TestQueueNowPlaying(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	now := time.Now()
+	f.add(0, "played", time.Unix(1, 0), true)
+	f.add(0, "skipped", now, false)
+	f.add(0, "ended", now.Add(-time.Hour), false)
+	f.add(0, "playing", now, false)
+	require.Equal(t, []string{fmt.Sprintf("one playing %d false", now.Unix()), "one played 1 true"}, f.sendAll(map[int]wait{}))
+
+	// it can end while it is in the queue
+	f.add(0, "playing", now, false)
+	_, err := f.dbc.DB.DB().Exec(`UPDATE scrobble_queue SET time=time-?`, time.Hour.Milliseconds())
+	require.NoError(t, err)
+	require.Empty(t, f.sendAll(map[int]wait{}))
+	require.Zero(t, f.queued())
+}
+
+// nothing is left to send to the user once their wait is over
+func TestQueueForgetsWaits(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	waits := map[int]wait{f.users[0].ID: {failures: 1}, f.users[1].ID: {failures: 1, until: time.Now().Add(time.Hour)}}
+	require.Empty(t, f.sendAll(waits))
+	require.Len(t, waits, 1)
+}

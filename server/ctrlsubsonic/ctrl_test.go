@@ -32,6 +32,7 @@ import (
 	"go.senan.xyz/gonic/library"
 	"go.senan.xyz/gonic/mockfs"
 	playlistp "go.senan.xyz/gonic/playlist"
+	"go.senan.xyz/gonic/scrobble"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/params"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/spec"
 	"go.senan.xyz/gonic/transcode"
@@ -437,7 +438,7 @@ func newFixture(tb testing.TB) *fixture {
 	))
 	require.NoError(tb, os.WriteFile(filepath.Join(playlistDir, "1", "shared.jpg"), nil, 0o600))
 
-	lib, err := library.New(tb.Context(), dbc, []library.MusicFolder{{Name: "m-0", Path: musicPaths[0].Path}, {Name: "m-1", Path: musicPaths[1].Path}})
+	lib, err := library.New(tb.Context(), dbc, []library.MusicFolder{{Name: "m-0", Path: musicPaths[0].Path}, {Name: "m-1", Path: musicPaths[1].Path}}, scrobble.NewQueue(dbc, nil))
 	require.NoError(tb, err)
 	f.contr = &Controller{
 		dbc:              dbc,

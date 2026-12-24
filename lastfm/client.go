@@ -42,6 +42,11 @@ func (e *APIError) Unwrap() error {
 	return ErrLastFM
 }
 
+// Is makes invalid parameters (6) a scrobble.ErrRejected
+func (e *APIError) Is(target error) bool {
+	return target == scrobble.ErrRejected && e.Code == 6
+}
+
 // IsTransient reports whether the Last.fm error code indicates a temporary
 // condition that may succeed on retry (8 Operation failed, 11 Service offline,
 // 16 Temporary error, 29 Rate limit exceeded).
@@ -322,7 +327,11 @@ func (c *Client) IsUserAuthenticated(user db.User) bool {
 	return user.LastFMSession != ""
 }
 
-func (c *Client) Scrobble(user db.User, track scrobble.Track, stamp time.Time, submission bool) error {
+func (c *Client) Name() string {
+	return "lastfm"
+}
+
+func (c *Client) Scrobble(ctx context.Context, user db.User, track scrobble.Track, stamp time.Time, submission bool) error {
 	apiKey, secret, _, err := c.settings()
 	if err != nil {
 		return fmt.Errorf("get settings: %w", err)
@@ -354,7 +363,7 @@ func (c *Client) Scrobble(user db.User, track scrobble.Track, stamp time.Time, s
 	params.Add("api_key", apiKey)
 	params.Add("api_sig", GetParamSignature(params, secret))
 
-	_, err = c.makeRequest(http.MethodPost, params)
+	_, err = c.makeRequestContext(ctx, http.MethodPost, params)
 	return err
 }
 

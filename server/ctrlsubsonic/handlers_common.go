@@ -3,6 +3,7 @@ package ctrlsubsonic
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -125,7 +126,7 @@ func (c *Controller) ServeScrobble(r *http.Request) *spec.Response {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			if err := c.scrobblers[i].Scrobble(*user, scrobbleTrack, optStamp, optSubmission); err != nil {
+			if err := c.scrobblers[i].Scrobble(context.Background(), *user, scrobbleTrack, optStamp, optSubmission); err != nil {
 				scrobbleErrs[i] = err
 			}
 		}(i)

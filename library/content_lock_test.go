@@ -24,7 +24,7 @@ func TestReadWhileWriting(t *testing.T) {
 	dbc, err := db.New(path, deps.DBDriverOptions(), false)
 	require.NoError(t, err)
 	defer dbc.Close()
-	l, err := New(t.Context(), dbc, nil)
+	l, err := New(t.Context(), dbc, nil, nil)
 	require.NoError(t, err)
 	_, err = l.File(t.Context(), 1)
 	require.NoError(t, err)

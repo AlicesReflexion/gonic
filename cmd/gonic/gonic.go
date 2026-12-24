@@ -273,6 +273,7 @@ func main() {
 	albumInfoCache := albuminfocache.New(dbc, lastfmClient, mbClient)
 
 	scrobblers := []scrobble.Scrobbler{lastfmClient, listenbrainzClient}
+	scrobbleQueue := scrobble.NewQueue(dbc, scrobblers)
 
 	resolveProxyPath := func(in string) string {
 		url, _ := url.Parse(in)
@@ -289,7 +290,7 @@ func main() {
 	if err != nil {
 		log.Panicf("error listening: %v\n", err)
 	}
-	lib, err := library.New(context.Background(), dbc, musicFolders)
+	lib, err := library.New(context.Background(), dbc, musicFolders, scrobbleQueue)
 	if err != nil {
 		log.Panicf("error creating library: %v\n", err)
 	}
@@ -501,6 +502,11 @@ func main() {
 			}
 		})
 		return nil
+	})
+
+	errgrp.Go(func() error {
+		defer logJob("scrobble queue")()
+		return scrobbleQueue.Run(ctx)
 	})
 
 	errgrp.Go(func() error {
