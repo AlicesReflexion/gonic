@@ -41,7 +41,7 @@ func TestAnimatedCoverArt(t *testing.T) {
 	user := &db.User{Name: "listener", Password: "pw"}
 	require.NoError(t, m.DB().Create(user).Error)
 	c, err := New(m.DB(), db.NewUserCache(m.DB(), time.Minute), nil, false,
-		[]MusicPath{{Path: m.TmpDir()}}, "", "", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+		[]MusicPath{{Path: m.TmpDir()}}, "", "", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		nil, func(in string) string { return in })
 	require.NoError(t, err)
 	serve := func(endpoint, id string, headers http.Header) *httptest.ResponseRecorder {

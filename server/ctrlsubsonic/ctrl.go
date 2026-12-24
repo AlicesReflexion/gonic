@@ -12,6 +12,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +25,7 @@ import (
 	"go.senan.xyz/gonic/infocache/artistinfocache"
 	"go.senan.xyz/gonic/jukebox"
 	"go.senan.xyz/gonic/lastfm"
+	"go.senan.xyz/gonic/library"
 	"go.senan.xyz/gonic/playlist"
 	"go.senan.xyz/gonic/podcast"
 	"go.senan.xyz/gonic/scanner"
@@ -45,6 +47,13 @@ const (
 
 type MusicPath struct {
 	Alias, Path string
+}
+
+func (p MusicPath) Name() string {
+	if p.Alias != "" {
+		return p.Alias
+	}
+	return filepath.Base(p.Path)
 }
 
 func MusicPaths(paths []MusicPath) []string {
@@ -76,6 +85,7 @@ type Controller struct {
 	lastFMClient    *lastfm.Client
 	artistInfoCache *artistinfocache.ArtistInfoCache
 	albumInfoCache  *albuminfocache.AlbumInfoCache
+	library         *library.Library
 	tagReader       tags.Reader
 
 	albumFileKey []byte // signs album file tokens, see DeriveAlbumFileKey
@@ -85,7 +95,7 @@ type Controller struct {
 	coverRender singleflight.Group // keyed by cover cache path
 }
 
-func New(dbc *db.DB, userCache *db.UserCache, scannr *scanner.Scanner, scanNonAdmin bool, musicPaths []MusicPath, podcastsPath string, cacheAudioPath string, coverCache *cache.DirCache, jukebox *jukebox.Jukebox, playlistStore *playlist.Store, scrobblers []scrobble.Scrobbler, podcasts *podcast.Podcasts, transcoder transcode.Transcoder, lastFMClient *lastfm.Client, artistInfoCache *artistinfocache.ArtistInfoCache, albumInfoCache *albuminfocache.AlbumInfoCache, tagReader tags.Reader, albumFileKey []byte, resolveProxyPath ProxyPathResolver) (*Controller, error) {
+func New(dbc *db.DB, userCache *db.UserCache, scannr *scanner.Scanner, scanNonAdmin bool, musicPaths []MusicPath, podcastsPath string, cacheAudioPath string, coverCache *cache.DirCache, jukebox *jukebox.Jukebox, playlistStore *playlist.Store, scrobblers []scrobble.Scrobbler, podcasts *podcast.Podcasts, transcoder transcode.Transcoder, lastFMClient *lastfm.Client, artistInfoCache *artistinfocache.ArtistInfoCache, albumInfoCache *albuminfocache.AlbumInfoCache, library *library.Library, tagReader tags.Reader, albumFileKey []byte, resolveProxyPath ProxyPathResolver) (*Controller, error) {
 	c := Controller{
 		ServeMux: http.NewServeMux(),
 
@@ -105,6 +115,7 @@ func New(dbc *db.DB, userCache *db.UserCache, scannr *scanner.Scanner, scanNonAd
 		lastFMClient:    lastFMClient,
 		artistInfoCache: artistInfoCache,
 		albumInfoCache:  albumInfoCache,
+		library:         library,
 		tagReader:       tagReader,
 		albumFileKey:    albumFileKey,
 
@@ -161,6 +172,10 @@ func New(dbc *db.DB, userCache *db.UserCache, scannr *scanner.Scanner, scanNonAd
 	c.Handle("/getAvatar", chainRaw(respRaw(c.ServeGetAvatar)))
 	c.Handle("/getTranscodeStream", chainRaw(respRaw(c.ServeGetTranscodeStream)))
 	c.Handle("/downloadAlbumFile", chainRaw(respRaw(c.ServeDownloadAlbumFile)))
+
+	// library
+	c.Handle("/getLibrary", chainRaw(respRaw(c.ServeGetLibrary)))
+	c.Handle("/getLibraryChanges", chainRaw(respRaw(c.ServeGetLibraryChanges)))
 
 	// browse by tag
 	c.Handle("/getAlbum", chain(resp(c.ServeGetAlbum)))
@@ -383,13 +398,21 @@ func writeRespEncoded(w http.ResponseWriter, r *http.Request, resp *spec.Respons
 		body = data
 	}
 
-	header := w.Header()
-	header.Set("Content-Type", contentType)
+	w.Header().Set("Content-Type", contentType)
 	if resp.TotalCount != nil {
-		header.Set("X-Total-Count", strconv.Itoa(*resp.TotalCount))
+		w.Header().Set("X-Total-Count", strconv.Itoa(*resp.TotalCount))
 	}
+	if !allowGzip {
+		_, err := w.Write(body)
+		return err
+	}
+	return writeBody(w, r, body)
+}
 
-	if !allowGzip || len(body) < gzipMinSize {
+// writeBody compresses the body if it is big enough and the client can read it
+func writeBody(w http.ResponseWriter, r *http.Request, body []byte) error {
+	header := w.Header()
+	if len(body) < gzipMinSize {
 		_, err := w.Write(body)
 		return err
 	}

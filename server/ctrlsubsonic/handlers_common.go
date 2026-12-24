@@ -144,11 +144,7 @@ func (c *Controller) ServeGetMusicFolders(_ *http.Request) *spec.Response {
 	sub := spec.NewResponse()
 	sub.MusicFolders = &spec.MusicFolders{}
 	for i, mp := range c.musicPaths {
-		alias := mp.Alias
-		if alias == "" {
-			alias = filepath.Base(mp.Path)
-		}
-		sub.MusicFolders.List = append(sub.MusicFolders.List, &spec.MusicFolder{ID: i, Name: alias})
+		sub.MusicFolders.List = append(sub.MusicFolders.List, &spec.MusicFolder{ID: i, Name: mp.Name()})
 	}
 	return sub
 }

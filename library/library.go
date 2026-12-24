@@ -11,8 +11,12 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -32,17 +36,91 @@ type MusicFolder struct {
 }
 
 type Library struct {
-	db     *sql.DB
-	tables []*table
+	db           *sql.DB
+	musicFolders []MusicFolder
+	tables       []*table
+	generation   string
 
 	syncMu sync.Mutex
+
+	filesMu sync.Mutex
+	files   map[int]file // by user
 }
 
-func New(dbc *db.DB, musicFolders []MusicFolder) *Library {
-	return &Library{
-		db:     dbc.DB.DB(),
-		tables: newTables(musicFolders),
+func New(ctx context.Context, dbc *db.DB, musicFolders []MusicFolder) (*Library, error) {
+	l := &Library{
+		db:           dbc.DB.DB(),
+		musicFolders: musicFolders,
+		tables:       newTables(musicFolders),
+		generation:   rand.Text(),
+		files:        map[int]file{},
 	}
+	if err := l.start(ctx); err != nil {
+		return nil, fmt.Errorf("start library: %w", err)
+	}
+	return l, nil
+}
+
+// start begins a new generation, and drops what no client can need anymore
+func (l *Library) start(ctx context.Context) error {
+	tx, err := l.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	// what is stored is of no use if it would look different now. no known generations means that
+	// every client has to start over too
+	format := l.format()
+	res, err := tx.ExecContext(ctx, `UPDATE library_state SET format=? WHERE format<>?`, format, format)
+	if err != nil {
+		return fmt.Errorf("set format: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		for _, stmt := range []string{
+			`INSERT OR IGNORE INTO library_dirty SELECT kind, user_id, id FROM library_rows WHERE body IS NOT NULL`,
+			`DELETE FROM library_rows`,
+			`DELETE FROM library_generations`,
+		} {
+			if _, err := tx.ExecContext(ctx, stmt); err != nil {
+				return fmt.Errorf("start over: %w", err)
+			}
+		}
+	}
+
+	// at least maxChanges rows are newer than what is deleted here, so parseToken turns away every
+	// client that would miss it
+	var oldest int64
+	err = tx.QueryRowContext(ctx, `SELECT revision FROM library_rows ORDER BY revision DESC LIMIT 1 OFFSET ?`, maxChanges).Scan(&oldest)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("get oldest revision: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM library_rows WHERE body IS NULL AND revision<=?`, oldest); err != nil {
+		return fmt.Errorf("delete removed rows: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM library_generations
+		WHERE number<(SELECT max(number) FROM library_generations WHERE revision<=?)`, oldest); err != nil {
+		return fmt.Errorf("delete generations: %w", err)
+	}
+
+	if _, err := tx.ExecContext(ctx, `INSERT INTO library_generations (id, revision) SELECT ?, revision FROM library_state`, l.generation); err != nil {
+		return fmt.Errorf("add generation: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+	return nil
+}
+
+// format is different whenever rows could look different. increase the number if that is because of
+// one of the convert funcs
+func (l *Library) format() string {
+	hash := sha256.New()
+	fmt.Fprint(hash, 1, l.musicFolders)
+	for _, t := range l.tables {
+		fmt.Fprint(hash, t.query(0))
+	}
+	return hex.EncodeToString(hash.Sum(nil))
 }
 
 // Sync gives a revision to everything that changed since the last call
@@ -131,7 +209,7 @@ func (l *Library) syncGroup(ctx context.Context, tx *sql.Tx, group rowKeys, revi
 	if err != nil {
 		return 0, fmt.Errorf("get rows: %w", err)
 	}
-	now, err := l.table(group.kind).load(ctx, tx, group.userID, group.ids)
+	now, err := l.tables[l.tableIndex(group.kind)].load(ctx, tx, group.userID, group.ids)
 	if err != nil {
 		return 0, err
 	}
@@ -156,8 +234,8 @@ func (l *Library) syncGroup(ctx context.Context, tx *sql.Tx, group rowKeys, revi
 	return revision, nil
 }
 
-func (l *Library) table(kind db.LibraryKind) *table {
-	return l.tables[slices.IndexFunc(l.tables, func(t *table) bool { return t.kind == kind })]
+func (l *Library) tableIndex(kind db.LibraryKind) int {
+	return slices.IndexFunc(l.tables, func(t *table) bool { return t.kind == kind })
 }
 
 // rowKeys are rows of the same kind and user

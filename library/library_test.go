@@ -44,9 +44,17 @@ func newFixture(t *testing.T) *fixture {
 	m := mockfs.New(t)
 	m.AddItems()
 	m.ScanAndClean()
-	f := &fixture{MockFS: m, Library: New(m.DB(), []MusicFolder{{"music", m.TmpDir()}}), t: t}
+	f := &fixture{MockFS: m, t: t}
+	f.restart()
 	f.changes()
 	return f
+}
+
+func (f *fixture) restart() {
+	f.t.Helper()
+	var err error
+	f.Library, err = New(f.t.Context(), f.DB(), []MusicFolder{{"music", f.TmpDir()}})
+	require.NoError(f.t, err)
 }
 
 // changes returns what changed since the last call, in the order of its revisions
@@ -100,7 +108,8 @@ func TestSyncFirst(t *testing.T) {
 	m := mockfs.New(t)
 	m.AddItems()
 	m.ScanAndClean()
-	f := &fixture{MockFS: m, Library: New(m.DB(), []MusicFolder{{"music", m.TmpDir()}}), t: t}
+	f := &fixture{MockFS: m, t: t}
+	f.restart()
 	// folders without songs are not albums
 	require.Len(t, f.changes(), 9+3+27)
 	require.Empty(t, f.changes())

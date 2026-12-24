@@ -199,6 +199,11 @@ func (t *table) query(userID int) string {
 	return query.String()
 }
 
+// id is how Subsonic calls a row
+func (t *table) id(key int) string {
+	return t.idPrefix + strconv.Itoa(key)
+}
+
 type querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
@@ -223,7 +228,7 @@ func (t *table) load(ctx context.Context, q querier, userID int, keys []int) (ma
 		if err := res.Scan(dest...); err != nil {
 			return nil, fmt.Errorf("scan %s: %w", t.name, err)
 		}
-		body := fmt.Appendf(nil, "%q", t.idPrefix+strconv.Itoa(key))
+		body := appendString(nil, t.id(key))
 		for i, cell := range cells {
 			value := []byte(cell)
 			if cell == nil {

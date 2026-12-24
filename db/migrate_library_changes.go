@@ -29,8 +29,9 @@ const (
 //     than the one it deletes, as that fires no trigger. nothing here does that
 //   - library_rows: every row as of the last sync, with the revision that last changed it. body is
 //     what clients get, or null once the row is removed
-//   - library_state: the last revision given out
-//   - library_generations: which revisions were given out by which run of the server
+//   - library_state: the last revision given out, and what decides how rows look
+//   - library_generations: which revisions were given out by which run of the server. revision is the
+//     last one before it started
 func migrateLibraryChanges(tx *gorm.DB, _ MigrationContext) error {
 	stmts := []string{
 		`CREATE TABLE library_dirty (
@@ -43,9 +44,10 @@ func migrateLibraryChanges(tx *gorm.DB, _ MigrationContext) error {
 			PRIMARY KEY (kind, user_id, id)
 		) WITHOUT ROWID`,
 		`CREATE UNIQUE INDEX idx_library_rows_revision ON library_rows (revision)`,
-		`CREATE TABLE library_state (revision INTEGER NOT NULL)`,
-		`INSERT INTO library_state VALUES (0)`,
-		`CREATE TABLE library_generations (id TEXT PRIMARY KEY, revision INTEGER NOT NULL)`,
+		`CREATE INDEX idx_library_rows_removed ON library_rows (revision) WHERE body IS NULL`,
+		`CREATE TABLE library_state (revision INTEGER NOT NULL, format TEXT NOT NULL)`,
+		`INSERT INTO library_state VALUES (0, '')`,
+		`CREATE TABLE library_generations (number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, revision INTEGER NOT NULL)`,
 	}
 
 	type mark struct {

@@ -876,7 +876,7 @@ func TestAlbumFilesRoutes(t *testing.T) {
 
 	contr, err := New(
 		f.dbc, db.NewUserCache(f.dbc, time.Minute), f.contr.scanner, false,
-		[]MusicPath{{Path: f.musicDir}}, "", "", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+		[]MusicPath{{Path: f.musicDir}}, "", "", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 		DeriveAlbumFileKey([]byte("routes-key")), func(in string) string { return in },
 	)
 	require.NoError(t, err)

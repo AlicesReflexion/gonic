@@ -29,6 +29,7 @@ import (
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/infocache/albuminfocache"
 	"go.senan.xyz/gonic/infocache/artistinfocache"
+	"go.senan.xyz/gonic/library"
 	"go.senan.xyz/gonic/mockfs"
 	playlistp "go.senan.xyz/gonic/playlist"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/params"
@@ -436,12 +437,15 @@ func newFixture(tb testing.TB) *fixture {
 	))
 	require.NoError(tb, os.WriteFile(filepath.Join(playlistDir, "1", "shared.jpg"), nil, 0o600))
 
+	lib, err := library.New(tb.Context(), dbc, []library.MusicFolder{{Name: "m-0", Path: musicPaths[0].Path}, {Name: "m-1", Path: musicPaths[1].Path}})
+	require.NoError(tb, err)
 	f.contr = &Controller{
 		dbc:              dbc,
 		musicPaths:       musicPaths,
 		transcoder:       transcode.NewFFmpegTranscoder(),
 		artistInfoCache:  artistinfocache.New(dbc, nil, nil),
 		albumInfoCache:   albuminfocache.New(dbc, nil, nil),
+		library:          lib,
 		playlistStore:    playlistStore,
 		albumFileKey:     DeriveAlbumFileKey([]byte("test-key")),
 		resolveProxyPath: func(in string) string { return in },

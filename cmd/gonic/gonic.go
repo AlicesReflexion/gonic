@@ -37,6 +37,7 @@ import (
 	"go.senan.xyz/gonic/infocache/artistinfocache"
 	"go.senan.xyz/gonic/jukebox"
 	"go.senan.xyz/gonic/lastfm"
+	"go.senan.xyz/gonic/library"
 	"go.senan.xyz/gonic/listenbrainz"
 	"go.senan.xyz/gonic/musicbrainz"
 	"go.senan.xyz/gonic/playlist"
@@ -278,6 +279,15 @@ func main() {
 		return url.String()
 	}
 
+	var musicFolders []library.MusicFolder
+	for _, mp := range musicPaths {
+		musicFolders = append(musicFolders, library.MusicFolder{Name: mp.Name(), Path: mp.Path})
+	}
+	lib, err := library.New(context.Background(), dbc, musicFolders)
+	if err != nil {
+		log.Panicf("error creating library: %v\n", err)
+	}
+
 	userCache := db.NewUserCache(dbc, 30*time.Second)
 
 	ctrlAdmin, err := ctrladmin.New(dbc, userCache, sessDB, scannr, podcast, lastfmClient, resolveProxyPath)
@@ -285,7 +295,7 @@ func main() {
 		log.Panicf("error creating admin controller: %v\n", err)
 	}
 	coverCache := cache.New(cacheDirCovers, *confCoverCacheSize)
-	ctrlSubsonic, err := ctrlsubsonic.New(dbc, userCache, scannr, *confScanNonAdmin, musicPaths, *confPodcastPath, cacheDirAudio, coverCache, jukebx, playlistStore, scrobblers, podcast, transcoder, lastfmClient, artistInfoCache, albumInfoCache, tagReader, albumFileKey, resolveProxyPath)
+	ctrlSubsonic, err := ctrlsubsonic.New(dbc, userCache, scannr, *confScanNonAdmin, musicPaths, *confPodcastPath, cacheDirAudio, coverCache, jukebx, playlistStore, scrobblers, podcast, transcoder, lastfmClient, artistInfoCache, albumInfoCache, lib, tagReader, albumFileKey, resolveProxyPath)
 	if err != nil {
 		log.Panicf("error creating subsonic controller: %v\n", err)
 	}
