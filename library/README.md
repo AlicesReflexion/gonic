@@ -144,7 +144,9 @@ If the server can't tell what changed since a revision, it answers with `{"type"
 
 `tables` looks like that of the file, but only has tables with changes. Rows are always complete. Replace the row with that ID, or add it. `removed` has the IDs that are gone from a table, which may be ones the client never had. Apply all of it, then store the revision.
 
-There are up to 1,000 rows in one answer. If `more` is true, there is probably more right after it. The last one can be empty. In between, a song can be there before its album, and similar. Keep it, the album follows.
+There are up to 1,000 rows in one answer. If `more` is true, there is probably more right after it. The last one can be empty.
+
+A song can come before its album, and similar, even if `more` is false. That happens during a scan. Keep the song, the album follows.
 
 Getting the same change twice, or one that the file had already, does no harm.
 
@@ -156,7 +158,7 @@ Messages are JSON, one per frame.
 
 ### from the client
 
-`{"type": "subscribe", "since": "<rev>"}` starts the flow of changes. The answer is `changes`, even if there are none, or `reset`. More `changes` follow whenever something happens, usually within a second, or five during a scan. After a `reset` nothing comes until the client subscribes again, with the revision of the new file. Apart from that, subscribe once per connection. To load the file again for another reason, connect again too, as changes that are older than the new file could still be on their way.
+`{"type": "subscribe", "since": "<rev>"}` starts the flow of changes. The answer is `changes`, even if there are none, or `reset`. More `changes` follow whenever something happens, usually within a second, or five during a scan. After a `reset` there are no more `changes` until the client subscribes again, with the revision of the new file. Everything else goes on as usual. Apart from that, subscribe once per connection. To load the file again for another reason, connect again too, as changes that are older than the new file could still be on their way.
 
 What the user does:
 
