@@ -103,6 +103,9 @@ func (l *Library) syncSome(ctx context.Context) (int, time.Duration, error) {
 	if err != nil {
 		return 0, 0, fmt.Errorf("get dirty rows: %w", err)
 	}
+	if len(dirty) == 0 {
+		return 0, 0, nil // the last chunk was full, but had everything. don't commit, see Sync
+	}
 	for _, group := range groupRowKeys(dirty) {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM library_dirty
 			WHERE kind=? AND user_id=? AND id IN (SELECT value FROM json_each(?))`, group.kind, group.userID, jsonList(group.ids)); err != nil {
