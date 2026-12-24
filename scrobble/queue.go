@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/time/rate"
+
 	"go.senan.xyz/gonic/db"
 )
 
@@ -105,13 +107,15 @@ type wait struct {
 }
 
 func (q *Queue) run(ctx context.Context, s Scrobbler, kick <-chan struct{}) {
-	waits := map[int]wait{} // by user
+	waits := map[int]wait{}           // by user
+	limiter := rate.NewLimiter(2, 10) // ListenBrainz allows 30 requests in 10 seconds
 	for ctx.Err() == nil {
 		sent, err := q.sendNext(ctx, s, waits)
 		if err != nil && ctx.Err() == nil {
 			log.Printf("error in %s queue: %v", s.Name(), err)
 		}
 		if sent {
+			_ = limiter.Wait(ctx)
 			continue
 		}
 		select {
@@ -191,6 +195,9 @@ func (q *Queue) sendNext(ctx context.Context, s Scrobbler, waits map[int]wait) (
 		if ctx.Err() != nil {
 			return false, ctx.Err()
 		}
+		if sendErr == nil || errors.Is(sendErr, ErrRejected) {
+			delete(waits, userID) // the service works
+		}
 	}
 
 	if sendErr != nil && !errors.Is(sendErr, ErrRejected) {
@@ -208,7 +215,6 @@ func (q *Queue) sendNext(ctx context.Context, s Scrobbler, waits map[int]wait) (
 	if sendErr != nil {
 		log.Printf("%s doesn't want %q: %v", s.Name(), track.Track, sendErr)
 	}
-	delete(waits, userID)
 	if _, err := q.dbc.DB.DB().ExecContext(ctx, `DELETE FROM scrobble_queue WHERE id=?`, id); err != nil {
 		return false, fmt.Errorf("delete: %w", err)
 	}

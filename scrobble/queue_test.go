@@ -243,8 +243,15 @@ func TestQueueNowPlaying(t *testing.T) {
 	f.add(0, "playing", now, false)
 	_, err := f.dbc.DB.DB().Exec(`UPDATE scrobble_queue SET time=time-?`, time.Hour.Milliseconds())
 	require.NoError(t, err)
-	require.Empty(t, f.sendAll(map[int]wait{}))
-	require.Zero(t, f.queued())
+	// which says nothing about whether the service works again
+	f.a.errs["played"] = errors.New("down")
+	f.add(0, "played", time.Unix(1, 0), true)
+	_, err = f.dbc.DB.DB().Exec(`UPDATE scrobble_queue SET failures=1 WHERE submission`) // so it goes after that
+	require.NoError(t, err)
+	waits := map[int]wait{f.users[0].ID: {failures: 5}}
+	require.Equal(t, []string{"one played 1 true"}, f.sendAll(waits))
+	require.Equal(t, 6, waits[f.users[0].ID].failures)
+	require.Equal(t, 1, f.queued())
 }
 
 // a service that only takes plays still gets them, no matter how often another track starts
