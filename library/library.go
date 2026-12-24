@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"time"
 
 	"go.senan.xyz/gonic/db"
 )
@@ -47,6 +48,7 @@ func (l *Library) Sync(ctx context.Context) error {
 	l.syncMu.Lock()
 	defer l.syncMu.Unlock()
 
+	var took time.Duration
 	for {
 		// don't write when there is nothing to do. that would count as a change to the database, and
 		// have us called again
@@ -57,9 +59,18 @@ func (l *Library) Sync(ctx context.Context) error {
 		if !dirty {
 			return nil
 		}
+		// others that want to write don't queue up, they only try again now and then. so with more than
+		// one chunk, let them have the database half of the time
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(took):
+		}
+		start := time.Now()
 		if err := l.syncSome(ctx); err != nil {
 			return err
 		}
+		took = time.Since(start)
 	}
 }
 
@@ -80,7 +91,9 @@ func (l *Library) syncSome(ctx context.Context) error {
 		return fmt.Errorf("get revision: %w", err)
 	}
 
-	dirty, err := queryRowKeys(ctx, tx, `SELECT kind, user_id, id FROM library_dirty ORDER BY kind, user_id, id LIMIT ?`, syncChunk)
+	// from the end, as what belongs to users is there. that way a new star doesn't wait for a big scan
+	dirty, err := queryRowKeys(ctx, tx, `SELECT kind, user_id, id FROM library_dirty
+		ORDER BY kind DESC, user_id DESC, id DESC LIMIT ?`, syncChunk)
 	if err != nil {
 		return fmt.Errorf("get dirty rows: %w", err)
 	}
@@ -114,31 +127,23 @@ func (l *Library) syncGroup(ctx context.Context, tx *sql.Tx, group rowKeys, revi
 		return 0, err
 	}
 
-	var changed []int
+	set, err := tx.PrepareContext(ctx, `INSERT INTO library_rows (kind, user_id, id, revision, body) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT DO UPDATE SET revision=excluded.revision, body=excluded.body`)
+	if err != nil {
+		return 0, fmt.Errorf("prepare: %w", err)
+	}
+	defer set.Close()
 	for _, id := range group.ids {
 		// rows that don't exist have no body
 		if bytes.Equal(before[id], now[id]) {
 			continue
 		}
-		changed = append(changed, id)
 		revision++
-		if _, err := tx.ExecContext(ctx, `INSERT INTO library_rows (kind, user_id, id, revision, body) VALUES (?, ?, ?, ?, ?)
-			ON CONFLICT DO UPDATE SET revision=excluded.revision, body=excluded.body`, group.kind, group.userID, id, revision, now[id]); err != nil {
+		if _, err := set.ExecContext(ctx, group.kind, group.userID, id, revision, now[id]); err != nil {
 			return 0, fmt.Errorf("set row: %w", err)
 		}
 	}
 
-	if group.kind == db.LibraryAlbum && len(changed) > 0 {
-		// an artist can have the cover of any of their albums
-		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO library_dirty
-			SELECT ?, 0, artist_id FROM album_credits WHERE album_id IN (SELECT value FROM json_each(?))
-			UNION
-			SELECT ?, 0, artist_id FROM tracks JOIN track_credits ON track_credits.track_id=tracks.id
-				WHERE tracks.album_id IN (SELECT value FROM json_each(?))`,
-			db.LibraryArtist, jsonList(changed), db.LibraryArtist, jsonList(changed)); err != nil {
-			return 0, fmt.Errorf("mark artists of albums: %w", err)
-		}
-	}
 	return revision, nil
 }
 

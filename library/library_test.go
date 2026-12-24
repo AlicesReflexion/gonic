@@ -191,9 +191,24 @@ func TestSyncArtistCover(t *testing.T) {
 	f.exec(`INSERT INTO artist_infos (id, image_url) VALUES (?, 'http://image')`, artist)
 	require.Equal(t, []string{key(ar, 0, artist)}, f.changes())
 	f.exec(`UPDATE artist_infos SET last_fm_biography='bio', updated_at=?`, time.Now())
-	require.Empty(t, f.changes())
+	require.Zero(t, f.id(`SELECT count(*) FROM library_dirty`))
 	f.exec(`UPDATE artist_infos SET image_url=''`)
 	require.Equal(t, []string{key(ar, 0, artist)}, f.changes())
+
+	// and to the newest one
+	newer, track := f.track(1, 2, 0)
+	f.exec(`UPDATE albums SET cover='cover.jpg', tag_year=2050 WHERE id=?`, newer)
+	require.Equal(t, []string{key(al, 0, newer), key(ar, 0, artist)}, f.changes())
+	f.exec(`UPDATE albums SET tag_year=2000 WHERE id=?`, newer)
+	require.Equal(t, []string{key(al, 0, newer), key(ar, 0, artist)}, f.changes())
+
+	// songs count too for artists without albums
+	guest := f.id(`INSERT INTO artists (name) VALUES ('guest') RETURNING id`)
+	f.exec(`INSERT INTO track_credits (track_id, artist_id, role) VALUES (?, ?, 'artist')`, track, guest)
+	f.changes()
+	without, _ := f.track(2, 0, 0)
+	f.exec(`UPDATE tracks SET album_id=?, filename='moved.flac' WHERE id=?`, without, track)
+	require.Contains(t, f.changes(), key(ar, 0, guest))
 }
 
 func TestSyncRelated(t *testing.T) {
@@ -240,6 +255,7 @@ func TestSyncUserData(t *testing.T) {
 		for rating := range 3 {
 			f.exec(fmt.Sprintf(`INSERT INTO %s_ratings (user_id, %s, rating) VALUES (2, ?, ?)
 				ON CONFLICT DO UPDATE SET rating=excluded.rating`, tt.table, tt.column), tt.id, rating+1)
+			f.exec(fmt.Sprintf(`REPLACE INTO %s_ratings (user_id, %s, rating) VALUES (2, ?, ?)`, tt.table, tt.column), tt.id, rating+1)
 		}
 		require.Equal(t, []string{key(tt.kind, 2, tt.id)}, f.changes())
 		f.exec(fmt.Sprintf(`INSERT INTO %s_stars (user_id, %s, star_date) VALUES (1, ?, ?)`, tt.table, tt.column), tt.id, time.Now())

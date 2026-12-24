@@ -54,7 +54,7 @@ func migrateLibraryChanges(tx *gorm.DB, _ MigrationContext) error {
 	}
 	for _, t := range []struct {
 		table    string
-		updateOf string // only updates of this column matter
+		updateOf string // only updates that change this column matter
 		marks    []mark
 	}{
 		{"albums", "", []mark{{LibraryAlbum, "", "id"}}},
@@ -77,6 +77,8 @@ func migrateLibraryChanges(tx *gorm.DB, _ MigrationContext) error {
 		{"track_ratings", "", []mark{{LibraryUserSong, "user_id", "track_id"}}},
 		{"track_plays", "", []mark{{LibraryUserSong, "user_id", "track_id"}}},
 	} {
+		// not INSERT OR IGNORE. inside a trigger, the OR clause of the statement that fired it wins,
+		// and that is ABORT for upserts
 		var inserted, deleted, moved strings.Builder
 		for _, m := range t.marks {
 			user := func(row string) string {
@@ -85,38 +87,47 @@ func migrateLibraryChanges(tx *gorm.DB, _ MigrationContext) error {
 				}
 				return row + "." + m.user
 			}
-			inserted.WriteString(markLibraryDirty(m.kind, user("NEW"), "NEW."+m.id, ""))
-			deleted.WriteString(markLibraryDirty(m.kind, user("OLD"), "OLD."+m.id, ""))
-			moved.WriteString(markLibraryDirty(m.kind, user("OLD"), "OLD."+m.id,
-				fmt.Sprintf("(%s, OLD.%s) IS NOT (%s, NEW.%s)", user("OLD"), m.id, user("NEW"), m.id)))
+			fmt.Fprintf(&inserted, `INSERT INTO library_dirty VALUES (%d, %s, NEW.%s) ON CONFLICT DO NOTHING; `, m.kind, user("NEW"), m.id)
+			fmt.Fprintf(&deleted, `INSERT INTO library_dirty VALUES (%d, %s, OLD.%s) ON CONFLICT DO NOTHING; `, m.kind, user("OLD"), m.id)
+			fmt.Fprintf(&moved, `INSERT INTO library_dirty SELECT %d, %[2]s, OLD.%[3]s
+				WHERE (%[2]s, OLD.%[3]s) IS NOT (%[4]s, NEW.%[3]s) ON CONFLICT DO NOTHING; `, m.kind, user("OLD"), m.id, user("NEW"))
 
 			// everything that exists already is new to the first sync
 			from := user(t.table)
 			stmts = append(stmts, fmt.Sprintf(
 				`INSERT OR IGNORE INTO library_dirty SELECT %d, %s, %s FROM %s`, m.kind, from, m.id, t.table))
 		}
-		update := "UPDATE"
+		var when string
 		if t.updateOf != "" {
-			update = "UPDATE OF " + t.updateOf
+			when = fmt.Sprintf("WHEN OLD.%[1]s IS NOT NEW.%[1]s", t.updateOf)
 		}
-		for _, trigger := range []struct{ name, event, body string }{
-			{"insert", "INSERT", inserted.String()},
-			{"update", update, inserted.String() + moved.String()},
-			{"delete", "DELETE", deleted.String()},
+		for _, trigger := range []struct{ name, when, body string }{
+			{"insert", "", inserted.String()},
+			{"update", when, inserted.String() + moved.String()},
+			{"delete", "", deleted.String()},
 		} {
-			stmts = append(stmts, fmt.Sprintf(`CREATE TRIGGER library_%s_%s AFTER %s ON %s BEGIN %s END`,
-				t.table, trigger.name, trigger.event, t.table, trigger.body))
+			stmts = append(stmts, fmt.Sprintf(`CREATE TRIGGER library_%[1]s_%[2]s AFTER %[2]s ON %[1]s %[3]s BEGIN %[4]s END`,
+				t.table, trigger.name, trigger.when, trigger.body))
 		}
 	}
 
-	// albums and songs carry the names of their genres
-	stmts = append(stmts, fmt.Sprintf(`
-		CREATE TRIGGER library_genres_rename AFTER UPDATE OF name ON genres WHEN OLD.name IS NOT NEW.name BEGIN
-			INSERT INTO library_dirty SELECT %[1]d, 0, album_id FROM album_genres WHERE genre_id=NEW.id
-				AND NOT EXISTS (SELECT 1 FROM library_dirty WHERE kind=%[1]d AND user_id=0 AND id=album_id);
-			INSERT INTO library_dirty SELECT %[2]d, 0, track_id FROM track_genres WHERE genre_id=NEW.id
-				AND NOT EXISTS (SELECT 1 FROM library_dirty WHERE kind=%[2]d AND user_id=0 AND id=track_id);
-		END`, LibraryAlbum, LibrarySong))
+	stmts = append(stmts,
+		// albums and songs carry the names of their genres
+		fmt.Sprintf(`CREATE TRIGGER library_genres_rename AFTER UPDATE OF name ON genres WHEN OLD.name IS NOT NEW.name BEGIN
+			INSERT INTO library_dirty SELECT %d, 0, album_id FROM album_genres WHERE genre_id=NEW.id ON CONFLICT DO NOTHING;
+			INSERT INTO library_dirty SELECT %d, 0, track_id FROM track_genres WHERE genre_id=NEW.id ON CONFLICT DO NOTHING;
+		END`, LibraryAlbum, LibrarySong),
+		// artists without a picture have the cover of their newest album. see spec.ArtistCoverAlbumID
+		fmt.Sprintf(`CREATE TRIGGER library_albums_cover AFTER UPDATE OF cover, tag_year ON albums
+			WHEN (OLD.cover, OLD.tag_year) IS NOT (NEW.cover, NEW.tag_year) BEGIN
+			INSERT INTO library_dirty SELECT %[1]d, 0, artist_id FROM album_credits WHERE album_id=NEW.id ON CONFLICT DO NOTHING;
+			INSERT INTO library_dirty SELECT %[1]d, 0, artist_id FROM tracks JOIN track_credits ON track_credits.track_id=tracks.id
+				WHERE tracks.album_id=NEW.id ON CONFLICT DO NOTHING;
+		END`, LibraryArtist),
+		fmt.Sprintf(`CREATE TRIGGER library_tracks_move AFTER UPDATE OF album_id ON tracks WHEN OLD.album_id IS NOT NEW.album_id BEGIN
+			INSERT INTO library_dirty SELECT %d, 0, artist_id FROM track_credits WHERE track_id=NEW.id ON CONFLICT DO NOTHING;
+		END`, LibraryArtist),
+	)
 
 	for _, stmt := range stmts {
 		if err := tx.Exec(stmt).Error; err != nil {
@@ -124,15 +135,4 @@ func migrateLibraryChanges(tx *gorm.DB, _ MigrationContext) error {
 		}
 	}
 	return nil
-}
-
-// markLibraryDirty can't use INSERT OR IGNORE. inside a trigger, the conflict clause of the
-// statement that fired it wins, and that is ABORT for ON CONFLICT DO UPDATE
-func markLibraryDirty(kind LibraryKind, user, id, where string) string {
-	if where != "" {
-		where = " AND " + where
-	}
-	return fmt.Sprintf(`INSERT INTO library_dirty SELECT %d, %s, %s
-		WHERE NOT EXISTS (SELECT 1 FROM library_dirty WHERE kind=%d AND user_id=%s AND id=%s)%s;`,
-		kind, user, id, kind, user, id, where)
 }
