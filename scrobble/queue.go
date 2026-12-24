@@ -25,6 +25,10 @@ const (
 	maxAge = 14 * 24 * time.Hour
 )
 
+// errNoAccount is for users that unlinked theirs. to link it again they have to do that first, so keep
+// what is in the queue
+var errNoAccount = errors.New("no account linked")
+
 // Queue tells services about plays in the background. it is stored in the database, so nothing gets
 // lost if a service or the server is down for a while
 type Queue struct {
@@ -70,7 +74,11 @@ func (q *Queue) Add(ctx context.Context, tx *sql.Tx, user *db.User, track Track,
 }
 
 func nowPlayingEnded(track Track, started, now time.Time) bool {
-	return now.After(started.Add(max(track.Duration, time.Minute))) // some have no length
+	duration := track.Duration
+	if duration <= 0 {
+		duration = time.Minute // not known
+	}
+	return now.After(started.Add(duration))
 }
 
 // Kick has Run look for new tracks
@@ -168,10 +176,11 @@ func (q *Queue) sendNext(ctx context.Context, s Scrobbler, waits map[int]wait) (
 	var sendErr error
 	played := time.UnixMilli(stamp)
 	switch {
-	case !s.IsUserAuthenticated(user):
 	case !submission && nowPlayingEnded(track, played, now):
 	case now.Sub(time.UnixMilli(created)) > maxAge:
 		log.Printf("giving up on telling %s about %q by %q", s.Name(), track.Track, track.Artist)
+	case !s.IsUserAuthenticated(user):
+		sendErr = errNoAccount
 	default:
 		sendErr = q.send(ctx, s, user, track, played, submission)
 		if ctx.Err() != nil {

@@ -164,11 +164,37 @@ func TestQueueRejected(t *testing.T) {
 	require.Empty(t, waits)
 	require.Zero(t, f.queued())
 
-	// tracks without a title, and users that are logged out
+	// without a title
 	f.add(0, "", time.Unix(1, 0), true)
 	require.Zero(t, f.queued())
-	f.add(0, "good", time.Unix(1, 0), true)
-	require.NoError(t, f.dbc.Model(f.users[0]).Update("last_fm_session", "").Error)
+}
+
+func TestQueueLinkedAgain(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	waits := map[int]wait{}
+	link := func(session string) {
+		t.Helper()
+		require.NoError(t, f.dbc.Model(f.users[0]).Update("last_fm_session", session).Error)
+	}
+	f.add(0, "first", time.Unix(1, 0), true)
+	f.add(0, "second", time.Unix(2, 0), true)
+	f.add(1, "other", time.Unix(3, 0), true)
+
+	link("")
+	require.Equal(t, []string{"two other 3 true"}, f.sendAll(waits))
+	require.Equal(t, 2, f.queued())
+	link("new session")
+	require.Empty(t, f.sendAll(waits))
+	waits[f.users[0].ID] = wait{failures: 1} // which is over
+	require.ElementsMatch(t, []string{"one first 1 true", "one second 2 true"}, f.sendAll(waits))
+	require.Zero(t, f.queued())
+
+	// but not forever
+	f.add(0, "first", time.Unix(1, 0), true)
+	link("")
+	_, err := f.dbc.DB.DB().Exec(`UPDATE scrobble_queue SET created=?`, time.Now().Add(-maxAge-time.Hour).UnixMilli())
+	require.NoError(t, err)
 	require.Empty(t, f.sendAll(waits))
 	require.Zero(t, f.queued())
 }
@@ -207,6 +233,16 @@ func TestQueueReplacedWhileSending(t *testing.T) {
 	require.True(t, sent)
 	require.Equal(t, 1, f.queued())
 	require.Len(t, f.sendAll(map[int]wait{}), 2)
+}
+
+func TestNowPlayingEnded(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	started := now.Add(-50 * time.Second)
+	require.True(t, nowPlayingEnded(Track{Duration: 20 * time.Second}, started, now))
+	require.False(t, nowPlayingEnded(Track{Duration: 2 * time.Minute}, started, now))
+	require.False(t, nowPlayingEnded(Track{}, started, now))
+	require.True(t, nowPlayingEnded(Track{}, started.Add(-time.Minute), now))
 }
 
 func TestQueuePause(t *testing.T) {

@@ -41,6 +41,9 @@ type Action struct {
 // Do stores an action. doing it again with the same message ID has no effect, so clients can send
 // everything again they didn't get an answer for
 func (l *Library) Do(ctx context.Context, user *db.User, messageID string, action Action) error {
+	if messageID == "" {
+		return fmt.Errorf("%w: no message ID", ErrInvalid)
+	}
 	now := time.Now()
 	if action.Time.IsZero() {
 		if action.Type == ActionPlay {
@@ -140,7 +143,7 @@ func (l *Library) play(ctx context.Context, tx *sql.Tx, user *db.User, action Ac
 	var length int
 	err := tx.QueryRowContext(ctx, `SELECT coalesce(tracks.tag_title, ''), coalesce(tracks.tag_track_artist, ''),
 			coalesce(albums.tag_title, ''), coalesce(albums.tag_album_artist, ''),
-			coalesce(tracks.tag_track_number, 0), coalesce(tracks.length, 0),
+			max(coalesce(tracks.tag_track_number, 0), 0), coalesce(tracks.length, 0),
 			coalesce(tracks.tag_brainz_id, ''), coalesce(albums.tag_brainz_id, '')
 			FROM tracks JOIN albums ON albums.id=tracks.album_id WHERE tracks.id=?`, id).
 		Scan(&track.Track, &track.Artist, &track.Album, &track.AlbumArtist, &track.TrackNumber, &length, &track.MusicBrainzID, &track.MusicBrainzReleaseID)

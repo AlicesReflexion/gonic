@@ -92,6 +92,11 @@ func TestDoPlay(t *testing.T) {
 	require.NoError(t, f.Do(t.Context(), user, "4", Action{Type: ActionNowPlaying, Item: item, Time: now}))
 	played(3, 300, now)
 
+	// a tag can say anything
+	f.exec(`UPDATE tracks SET tag_track_number=-1 WHERE id=?`, track)
+	require.NoError(t, f.Do(t.Context(), user, "5", Action{Type: ActionNowPlaying, Item: item, Time: now}))
+	f.exec(`UPDATE tracks SET tag_track_number=1 WHERE id=?`, track)
+
 	// another user's messages are their own
 	f.exec(`INSERT INTO users (id, name, password) VALUES (2, 'other', 'other')`)
 	require.NoError(t, f.Do(t.Context(), &db.User{ID: 2}, "1", Action{Type: ActionPlay, Item: item, Time: first}))
@@ -121,11 +126,14 @@ func TestDoErrors(t *testing.T) {
 	} {
 		require.ErrorIs(t, f.Do(t.Context(), user, "1", action), ErrInvalid)
 	}
+	// it would look like a repeated one the next time
+	require.ErrorIs(t, f.Do(t.Context(), user, "", Action{Type: ActionStar, Item: trackID}), ErrInvalid)
 	for _, action := range []string{ActionStar, ActionUnstar, ActionRate, ActionPlay, ActionNowPlaying} {
 		err := f.Do(t.Context(), user, "1", Action{Type: action, Item: specid.ID{Type: specid.Track, Value: 9999}, Time: time.Now()})
 		require.ErrorIs(t, err, ErrNotFound)
 	}
 	// failed ones don't count as done
+	require.Zero(t, f.id(`SELECT count(*) FROM library_messages`))
 	require.NoError(t, f.Do(t.Context(), user, "1", Action{Type: ActionStar, Item: trackID}))
 	require.Equal(t, 1, f.id(`SELECT count(*) FROM track_stars`))
 
