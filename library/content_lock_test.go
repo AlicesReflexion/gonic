@@ -1,0 +1,47 @@
+//go:build !nowasm
+
+package library
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/deps"
+)
+
+// reading must not wait for a scan, and the other way around. the cgo driver has no read-only
+// transactions, so there it does
+func TestReadWhileWriting(t *testing.T) {
+	t.Parallel()
+
+	dbc, err := db.New(filepath.Join(t.TempDir(), "gonic.db"), deps.DBDriverOptions(), false)
+	require.NoError(t, err)
+	defer dbc.Close()
+	require.NoError(t, dbc.Migrate(db.MigrationContext{}))
+	l, err := New(t.Context(), dbc, nil)
+	require.NoError(t, err)
+	_, err = l.File(t.Context(), 1)
+	require.NoError(t, err)
+	_, err = l.db.Exec(`INSERT INTO library_dirty VALUES (?, 0, 1)`, db.LibrarySong)
+	require.NoError(t, err)
+
+	tx, err := l.db.BeginTx(t.Context(), nil)
+	require.NoError(t, err)
+	defer tx.Rollback() //nolint:errcheck
+	_, err = tx.Exec(`UPDATE library_state SET revision=revision`)
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	_, err = l.File(ctx, 1)
+	require.NoError(t, err)
+	_, err = l.buildFile(ctx, 1)
+	require.NoError(t, err)
+	_, err = l.Changes(ctx, 1, l.token(0))
+	require.NoError(t, err)
+}

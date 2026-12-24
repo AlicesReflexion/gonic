@@ -3,7 +3,6 @@ package library
 import (
 	"bytes"
 	"compress/gzip"
-	"context"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -14,7 +13,6 @@ import (
 	"go.senan.xyz/wrtag/tags/normtag"
 
 	"go.senan.xyz/gonic/db"
-	"go.senan.xyz/gonic/deps"
 	"go.senan.xyz/gonic/mockfs"
 )
 
@@ -266,37 +264,6 @@ func TestFileReused(t *testing.T) {
 	f.newClient(1).requireUpToDate()
 	f.exec(`UPDATE library_state SET revision=revision+?`, maxFileAge)
 	require.False(t, get())
-}
-
-// reading must not wait for a scan, and the other way around
-func TestReadWhileWriting(t *testing.T) {
-	t.Parallel()
-
-	dbc, err := db.New(filepath.Join(t.TempDir(), "gonic.db"), deps.DBDriverOptions(), false)
-	require.NoError(t, err)
-	defer dbc.Close()
-	require.NoError(t, dbc.Migrate(db.MigrationContext{}))
-	l, err := New(t.Context(), dbc, nil)
-	require.NoError(t, err)
-	_, err = l.File(t.Context(), 1)
-	require.NoError(t, err)
-	_, err = l.db.Exec(`INSERT INTO library_dirty VALUES (?, 0, 1)`, db.LibrarySong)
-	require.NoError(t, err)
-
-	tx, err := l.db.BeginTx(t.Context(), nil)
-	require.NoError(t, err)
-	defer tx.Rollback() //nolint:errcheck
-	_, err = tx.Exec(`UPDATE library_state SET revision=revision`)
-	require.NoError(t, err)
-
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	_, err = l.File(ctx, 1)
-	require.NoError(t, err)
-	_, err = l.buildFile(ctx, 1)
-	require.NoError(t, err)
-	_, err = l.Changes(ctx, 1, l.token(0))
-	require.NoError(t, err)
 }
 
 func TestReset(t *testing.T) {
