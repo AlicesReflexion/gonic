@@ -37,22 +37,40 @@ func (l *Library) File(ctx context.Context, userID int) ([]byte, error) {
 		return nil, fmt.Errorf("sync: %w", err)
 	}
 
-	l.filesMu.Lock()
-	defer l.filesMu.Unlock()
-
-	var revision int64
-	if err := l.db.QueryRowContext(ctx, `SELECT revision FROM library_state`).Scan(&revision); err != nil {
-		return nil, fmt.Errorf("get revision: %w", err)
+	if f, err := l.lastFile(ctx, userID); f.data != nil || err != nil {
+		return f.data, err
 	}
-	if f, ok := l.files[userID]; ok && revision-f.revision <= maxFileAge {
-		return f.data, nil
+
+	// one at a time, they need some memory. and maybe someone else just built this one
+	l.buildMu.Lock()
+	defer l.buildMu.Unlock()
+	if f, err := l.lastFile(ctx, userID); f.data != nil || err != nil {
+		return f.data, err
 	}
 	f, err := l.buildFile(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
+	l.filesMu.Lock()
+	defer l.filesMu.Unlock()
 	l.files[userID] = f
 	return f.data, nil
+}
+
+// lastFile returns the last file that was built for the user, or an empty one if it is too old
+func (l *Library) lastFile(ctx context.Context, userID int) (file, error) {
+	l.filesMu.Lock()
+	f := l.files[userID]
+	l.filesMu.Unlock()
+
+	var revision int64
+	if err := l.db.QueryRowContext(ctx, `SELECT revision FROM library_state`).Scan(&revision); err != nil {
+		return file{}, fmt.Errorf("get revision: %w", err)
+	}
+	if revision-f.revision > maxFileAge {
+		return file{}, nil
+	}
+	return f, nil
 }
 
 type file struct {
@@ -72,19 +90,24 @@ func (l *Library) buildFile(ctx context.Context, userID int) (file, error) {
 		return file{}, fmt.Errorf("get revision: %w", err)
 	}
 
-	var folders []string
-	for _, f := range l.musicFolders {
-		folders = append(folders, f.Name)
-	}
-
-	var data bytes.Buffer
-	gz := gzip.NewWriter(&data)
-	fmt.Fprintf(gz, `{"version":%d,"revision":%q,"musicFolders":%s,"tables":{`, Version, l.token(revision), appendList(nil, folders))
-	for i, t := range l.tables {
+	var tables []*rows
+	for _, t := range l.tables {
 		rows, err := l.storedRows(ctx, tx, t, userID)
 		if err != nil {
 			return file{}, fmt.Errorf("get %s: %w", t.name, err)
 		}
+		tables = append(tables, rows)
+	}
+	_ = tx.Rollback() // compressing takes a while, and doesn't need it
+
+	var folders []string
+	for _, f := range l.musicFolders {
+		folders = append(folders, f.Name)
+	}
+	var data bytes.Buffer
+	gz := gzip.NewWriter(&data)
+	fmt.Fprintf(gz, `{"version":%d,"revision":%q,"musicFolders":%s,"tables":{`, Version, l.token(revision), appendList(nil, folders))
+	for i, rows := range tables {
 		if i > 0 {
 			_, _ = gz.Write([]byte{','})
 		}
@@ -94,7 +117,7 @@ func (l *Library) buildFile(ctx context.Context, userID int) (file, error) {
 	if err := gz.Close(); err != nil {
 		return file{}, fmt.Errorf("compress: %w", err)
 	}
-	return file{revision: revision, data: data.Bytes()}, nil
+	return file{revision: revision, data: bytes.Clone(data.Bytes())}, nil // the buffer is larger
 }
 
 // storedRows returns all rows of a table
@@ -230,8 +253,11 @@ func parseToken(ctx context.Context, tx *sql.Tx, token string, current int64) (i
 	if err != nil {
 		return 0, fmt.Errorf("get generation: %w", err)
 	}
-	if revision > end {
+	if revision < 0 || revision > end {
 		return 0, ErrReset
+	}
+	if current-revision < maxChanges {
+		return revision, nil // every row has a revision of its own
 	}
 
 	// where this returns ErrReset, start can have deleted some of the removed rows. but at least
@@ -269,10 +295,13 @@ func (r *rows) add(body []byte) {
 	}
 }
 
+// writeTo leaves errors to w, which is a buffer or has the last word when it is closed
 func (r *rows) writeTo(w io.Writer) {
-	fmt.Fprintf(w, `%q:{"id":[%s]`, r.table.name, r.columns[0])
+	fmt.Fprintf(w, `%q:{"id":[`, r.table.name)
+	_, _ = w.Write(r.columns[0])
 	for i, c := range r.table.columns {
-		fmt.Fprintf(w, `,%q:[%s]`, c.name, r.columns[i+1])
+		fmt.Fprintf(w, `],%q:[`, c.name)
+		_, _ = w.Write(r.columns[i+1])
 	}
-	_, _ = w.Write([]byte{'}'})
+	_, _ = w.Write([]byte("]}"))
 }

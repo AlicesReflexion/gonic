@@ -43,6 +43,7 @@ type Library struct {
 
 	syncMu sync.Mutex
 
+	buildMu sync.Mutex
 	filesMu sync.Mutex
 	files   map[int]file // by user
 }
