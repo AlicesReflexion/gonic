@@ -308,7 +308,11 @@ func TestReset(t *testing.T) {
 	f := newFixture(t)
 	c := f.newClient(1)
 	c.requireUpToDate()
-	for _, revision := range []string{"", "1", ".", f.generation, f.generation + ".x", f.generation + ".999", f.generation + ".1.", f.generation + ".1.999", f.generation + ".2.1", "other.1"} {
+	for _, revision := range []string{"", "1", ".", "other.1.1",
+		f.generation, f.generation + ".1", f.generation + ".1.x", f.generation + ".1.-1", f.generation + ".1.999",
+		f.generation + ".1.1.", f.generation + ".1.1.999", f.generation + ".1.2.1", f.generation + ".1.1.1.1",
+		f.token(2, 1),
+	} {
 		(&client{f: f, userID: 1, revision: revision}).requireReset()
 	}
 
@@ -328,8 +332,9 @@ func TestReset(t *testing.T) {
 	c.requireReset()
 	old.catchUp()
 
-	// and neither is another configuration
+	// and neither is another configuration, which can also add rows that weren't there before
 	c = f.newClient(1)
+	f.exec(`DELETE FROM library_rows WHERE kind=?`, al)
 	lib, err := New(t.Context(), f.DB(), []MusicFolder{{"renamed", f.TmpDir()}})
 	require.NoError(t, err)
 	f.Library = lib

@@ -43,6 +43,6 @@ func TestReadWhileWriting(t *testing.T) {
 	require.NoError(t, err)
 	_, err = l.buildFile(ctx, 1)
 	require.NoError(t, err)
-	_, err = l.Changes(ctx, 1, l.token(0))
+	_, err = l.Changes(ctx, 1, l.token(1, 0))
 	require.NoError(t, err)
 }

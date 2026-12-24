@@ -114,7 +114,7 @@ func (l *Library) buildFile(ctx context.Context, userID int) (file, error) {
 	}
 	var data bytes.Buffer
 	gz := gzip.NewWriter(&data)
-	fmt.Fprintf(gz, `{"version":%d,"revision":%q,"musicFolders":%s,"tables":{`, Version, l.token(revision), appendList(nil, folders))
+	fmt.Fprintf(gz, `{"version":%d,"revision":%q,"musicFolders":%s,"tables":{`, Version, l.token(userID, revision), appendList(nil, folders))
 	for i, rows := range tables {
 		if i > 0 {
 			_, _ = gz.Write([]byte{','})
@@ -170,7 +170,7 @@ func (l *Library) Changes(ctx context.Context, userID int, since string) (*Chang
 	if err := tx.QueryRowContext(ctx, `SELECT revision FROM library_state`).Scan(&revision); err != nil {
 		return nil, fmt.Errorf("get revision: %w", err)
 	}
-	from, err := parseToken(ctx, tx, since, revision)
+	from, err := parseToken(ctx, tx, since, userID, revision)
 	if err != nil {
 		return nil, err
 	}
@@ -207,11 +207,11 @@ func (l *Library) Changes(ctx context.Context, userID int, since string) (*Chang
 	if err := res.Err(); err != nil {
 		return nil, fmt.Errorf("get changes: %w", err)
 	}
-	ret := &Changes{Revision: l.token(revision), More: count == pageRows, Empty: count == 0}
+	ret := &Changes{Revision: l.token(userID, revision), More: count == pageRows, Empty: count == 0}
 	if ret.More {
 		// a row that changed again since last isn't in this page. so this is only good for a database
 		// that has that change, and not for a backup from before
-		ret.Revision = fmt.Sprintf("%s.%d", l.token(last), revision)
+		ret.Revision = fmt.Sprintf("%s.%d", l.token(userID, last), revision)
 	}
 	var data bytes.Buffer
 	fmt.Fprintf(&data, `{"type":"changes","revision":%q,"more":%t,"tables":{`, ret.Revision, ret.More)
@@ -238,29 +238,32 @@ func (l *Library) Changes(ctx context.Context, userID int, since string) (*Chang
 
 // token is a revision as clients know it. it has the run of the server that gave it out, which tells
 // if the database was replaced by another one or an older copy since then. the numbers alone would
-// mean something else there
-func (l *Library) token(revision int64) string {
-	return l.generation + "." + strconv.FormatInt(revision, 10)
+// mean something else there. the user is for clients that only know them by name, which can change
+func (l *Library) token(userID int, revision int64) string {
+	return fmt.Sprintf("%s.%d.%d", l.generation, userID, revision)
 }
 
-func parseToken(ctx context.Context, tx *sql.Tx, token string, current int64) (int64, error) {
-	generation, number, _ := strings.Cut(token, ".")
-	number, seen, more := strings.Cut(number, ".") // see Changes
-	if !more {
-		seen = number
+func parseToken(ctx context.Context, tx *sql.Tx, token string, userID int, current int64) (int64, error) {
+	generation, rest, _ := strings.Cut(token, ".")
+	var numbers []int64
+	for s := range strings.SplitSeq(rest, ".") {
+		n, err := strconv.ParseInt(s, 10, 64)
+		if err != nil || n < 0 {
+			return 0, ErrReset
+		}
+		numbers = append(numbers, n)
 	}
-	revision, err := strconv.ParseInt(number, 10, 64)
-	if err != nil {
+	if len(numbers) == 2 {
+		numbers = append(numbers, numbers[1])
+	}
+	if len(numbers) != 3 || numbers[0] != int64(userID) {
 		return 0, ErrReset
 	}
-	seenRevision, err := strconv.ParseInt(seen, 10, 64)
-	if err != nil {
-		return 0, ErrReset
-	}
+	revision, seen := numbers[1], numbers[2] // the last one is from Changes
 
 	// a generation ends where the next one starts
 	var end int64
-	err = tx.QueryRowContext(ctx, `SELECT coalesce((
+	err := tx.QueryRowContext(ctx, `SELECT coalesce((
 			SELECT revision FROM library_generations next WHERE next.number>g.number ORDER BY next.number LIMIT 1
 		), ?) FROM library_generations g WHERE id=?`, current, generation).Scan(&end)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -269,7 +272,7 @@ func parseToken(ctx context.Context, tx *sql.Tx, token string, current int64) (i
 	if err != nil {
 		return 0, fmt.Errorf("get generation: %w", err)
 	}
-	if revision < 0 || revision > seenRevision || seenRevision > end {
+	if revision > seen || seen > end {
 		return 0, ErrReset
 	}
 	if current-revision < maxChanges {

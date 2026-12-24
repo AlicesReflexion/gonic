@@ -80,6 +80,11 @@ func (l *Library) start(ctx context.Context) error {
 	if n, _ := res.RowsAffected(); n > 0 {
 		for _, stmt := range []string{
 			`INSERT OR IGNORE INTO library_dirty SELECT kind, user_id, id FROM library_rows WHERE body IS NOT NULL`,
+			// there may be rows now that weren't before
+			fmt.Sprintf(`INSERT OR IGNORE INTO library_dirty
+				SELECT %d, 0, id FROM albums UNION ALL SELECT %d, 0, id FROM artists UNION ALL
+				SELECT %d, 0, id FROM tracks UNION ALL SELECT %d, 0, id FROM genres`,
+				db.LibraryAlbum, db.LibraryArtist, db.LibrarySong, db.LibraryGenre),
 			`DELETE FROM library_rows`,
 			`DELETE FROM library_generations`,
 		} {

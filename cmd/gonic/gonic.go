@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"net/http/pprof"
 	"net/url"
@@ -283,6 +284,11 @@ func main() {
 	for _, mp := range musicPaths {
 		musicFolders = append(musicFolders, library.MusicFolder{Name: mp.Name(), Path: mp.Path})
 	}
+	// first, as this fails if another gonic is running. library.New would confuse the clients of that one
+	listener, err := net.Listen("tcp", *confListenAddr)
+	if err != nil {
+		log.Panicf("error listening: %v\n", err)
+	}
 	lib, err := library.New(context.Background(), dbc, musicFolders)
 	if err != nil {
 		log.Panicf("error creating library: %v\n", err)
@@ -356,7 +362,6 @@ func main() {
 		defer logJob("http")()
 
 		server := &http.Server{
-			Addr:        *confListenAddr,
 			ReadTimeout: readTimeout, WriteTimeout: writeTimeout, IdleTimeout: idleTimeout,
 			Handler: mux,
 		}
@@ -365,9 +370,9 @@ func main() {
 			return server.Shutdown(context.Background())
 		})
 		if *confTLSCert != "" && *confTLSKey != "" {
-			return server.ListenAndServeTLS(*confTLSCert, *confTLSKey)
+			return server.ServeTLS(listener, *confTLSCert, *confTLSKey)
 		}
-		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			return err
 		}
 		return nil
