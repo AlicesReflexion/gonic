@@ -110,10 +110,7 @@ func (c *Client) Scrobble(ctx context.Context, user db.User, track scrobble.Trac
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
-	if err != nil {
-		return fmt.Errorf("read answer: %w", err)
-	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxAnswer)) // if it is cut short, the status still counts
 	resp.Body = io.NopCloser(bytes.NewReader(body))
 
 	// something in front of the service may answer for it, like a proxy while the service is down

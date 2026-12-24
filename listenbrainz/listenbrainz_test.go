@@ -140,6 +140,16 @@ func TestScrobbleAnswers(t *testing.T) {
 	}
 }
 
+func TestScrobbleAnswerCutShort(t *testing.T) {
+	t.Parallel()
+	client := listenbrainz.NewClientCustom("agent", newMockClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		w.Write([]byte(`{"status"`))
+	}))
+	require.NoError(t, client.Scrobble(t.Context(), db.User{ListenBrainzURL: "https://listenbrainz.org", ListenBrainzToken: "token1"},
+		scrobble.Track{Track: "title", Artist: "artist"}, time.Now(), true))
+}
+
 func newMockClient(tb testing.TB, handler http.HandlerFunc) *http.Client {
 	tb.Helper()
 
