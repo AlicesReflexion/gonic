@@ -19,10 +19,11 @@ import (
 func TestReadWhileWriting(t *testing.T) {
 	t.Parallel()
 
-	dbc, err := db.New(filepath.Join(t.TempDir(), "gonic.db"), deps.DBDriverOptions(), false)
+	path := filepath.Join(t.TempDir(), "gonic.db")
+	newFixture(t).exec(`VACUUM INTO ?`, path) // databases in memory have only one connection
+	dbc, err := db.New(path, deps.DBDriverOptions(), false)
 	require.NoError(t, err)
 	defer dbc.Close()
-	require.NoError(t, dbc.Migrate(db.MigrationContext{}))
 	l, err := New(t.Context(), dbc, nil)
 	require.NoError(t, err)
 	_, err = l.File(t.Context(), 1)
