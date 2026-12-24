@@ -174,12 +174,12 @@ What the user does:
 - `time` is when it happened. `play` needs one, and `nowPlaying` should have it if it was not just now. It means the start of the song, like that of `scrobble`.
 - `rating` is 1 to 5, or 0 to remove it.
 
-`play` counts as a play, and is passed on to Last.fm and ListenBrainz. `nowPlaying` only sets `played`, and is passed on if the song can't have ended yet. The client doesn't have to wait for either service, they are told in the background, and again if they are down, for up to 14 days.
+`play` counts as a play, and is passed on to Last.fm and ListenBrainz, if the user has linked them and the song has a title tag. `nowPlaying` only sets `played`, and is passed on if the song can't have ended yet. The client doesn't have to wait for either service, they are told in the background, and again if they are down, for up to 14 days.
 
 ### from the server
 
-- `{"type": "changes", …}` and `{"type": "reset"}`, see above. What the client's own actions change comes back as `changes` too, before or after the `done`. That is nothing if a rating stays the same, for example.
-- `{"type": "done", "id": "4e8a…"}`: the message is stored.
+- `{"type": "changes", …}` and `{"type": "reset"}`, see above. What the client's own actions change comes back as `changes` too, before or after the `done`. They only have the result: a star that is removed right away may not show up at all. So go by `done`, not by `changes`, to know that a message arrived.
+- `{"type": "done", "id": "4e8a…"}`: the message is stored on the server. Last.fm and ListenBrainz may not know yet.
 - `{"type": "failed", "id": "4e8a…", "code": "notFound", "message": "al-7: not found", "retry": false}`: it isn't. `code` is `invalid` (makes no sense, or a type the server doesn't know), `notFound` (the item is gone) or `error` (a problem of the server). Forget the message unless `retry` is true. `id` is empty if the message didn't have one.
 - `{"type": "alive"}` every 25 seconds. If nothing at all came for a minute, the connection is dead. Close it and connect again.
 
