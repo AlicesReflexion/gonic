@@ -19,7 +19,7 @@
 {{ end }}
 
 {{ define "description_search" }}
-    <form class="grid grid-cols-[1fr_1fr_auto] gap-2 items-center justify-items-end" action="{{ path "/admin/edit_description" }}" method="get">
+    <form class="grid md:grid-cols-[1fr_1fr_auto] gap-2 items-center justify-items-end" action="{{ path "/admin/edit_description" }}" method="get">
         <input type="text" name="artist" placeholder="artist" value="{{ .Description.Artist }}" required>
         <input type="text" name="album" placeholder="album (optional)" value="{{ .Description.Album }}">
         <input type="submit" value="find">
