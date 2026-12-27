@@ -16,6 +16,7 @@ import (
 	"go.senan.xyz/gonic/lastfm/mockclient"
 	"go.senan.xyz/gonic/mockfs"
 	"go.senan.xyz/gonic/musicbrainz"
+	"golang.org/x/time/rate"
 )
 
 func firstAlbum(t *testing.T, m *mockfs.MockFS) db.Album {
@@ -700,4 +701,88 @@ func TestRunShutdownCancelsInFlightLookupWithoutWritingPartialRow(t *testing.T) 
 	got, err := cache.Get(context.Background(), album.ID)
 	require.Error(t, err)
 	require.Nil(t, got)
+}
+
+func TestManualNotes(t *testing.T) {
+	t.Parallel()
+
+	m := mockfs.New(t)
+	m.AddItems()
+	m.ScanAndClean()
+	album := firstAlbum(t, m)
+	album.TagBrainzID = "11111111-1111-1111-1111-111111111111"
+	require.NoError(t, m.DB().Save(&album).Error)
+
+	mbSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"id":"11111111-1111-1111-1111-111111111111","release-group":{"id":"rg","disambiguation":"Blue Album"}}`)
+	}))
+	t.Cleanup(mbSrv.Close)
+	mbClient := musicbrainz.NewClient("agent")
+	mbClient.BaseURL = mbSrv.URL + "/"
+	mbClient.HTTPClient = mbSrv.Client()
+	mbClient.Limiter = rate.NewLimiter(rate.Inf, 1)
+
+	const manual = "Line one <3.\n\nLine two  ."
+	const (
+		found       = `<lfm status="ok"><album><url>https://last.fm/album</url><wiki><content>Last.fm notes</content></wiki></album></lfm>`
+		rateLimited = `<lfm status="failed"><error code="29">Rate limit exceeded</error></lfm>`
+	)
+	var response string
+	var onLookup func()
+	configured := true
+	client := lastfm.NewClientCustom(
+		"agent",
+		mockclient.New(t, func(w http.ResponseWriter, _ *http.Request) {
+			onLookup()
+			fmt.Fprint(w, response)
+		}),
+		func() (string, string, string, error) {
+			if !configured {
+				return "", "", "", lastfm.ErrNotConfigured
+			}
+			return "key", "secret", "", nil
+		},
+	)
+	cache := New(m.DB(), client, mbClient)
+	set := func(text string) {
+		require.NoError(t, SetManualNotes(m.DB(), album.ID, text))
+	}
+	stored := func() *db.AlbumInfo {
+		info, err := cache.Get(context.Background(), album.ID)
+		require.NoError(t, err)
+		return info
+	}
+
+	// written before the first lookup. the lookup still runs, and fills in only the rest
+	set(manual)
+	response, onLookup = found, func() {}
+	info, err := cache.GetOrLookup(context.Background(), album.ID)
+	require.NoError(t, err)
+	require.Equal(t, manual, Notes(info))
+	require.Equal(t, "https://last.fm/album", info.LastFMURL)
+	require.Equal(t, "Blue Album", info.MusicBrainzDisambiguation)
+
+	// handed back to Last.fm, which is asked again without waiting for the info to expire
+	set("")
+	info, err = cache.GetOrLookup(context.Background(), album.ID)
+	require.NoError(t, err)
+	require.False(t, info.Manual)
+	require.Equal(t, "Last.fm notes\n\nBlue Album.", Notes(info))
+
+	// written while a lookup is running, whether that one succeeds or not
+	for _, res := range []string{found, rateLimited} {
+		set("")
+		response, onLookup = res, func() { set(manual) }
+		_, err := cache.Lookup(context.Background(), &album)
+		require.Equal(t, res == rateLimited, err != nil)
+		require.True(t, stored().Manual)
+		require.Equal(t, manual, Notes(stored()))
+	}
+
+	// a lookup without an api key only has facts from MusicBrainz
+	configured = false
+	_, err = cache.Lookup(context.Background(), &album)
+	require.NoError(t, err)
+	require.Equal(t, manual, Notes(stored()))
 }

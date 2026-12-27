@@ -115,6 +115,7 @@ func (db *DB) Migrate(ctx MigrationContext) error {
 		construct(ctx, "202612171200", migrateAlbumAnimatedCover),
 		construct(ctx, "202612241200", migrateLibraryChanges),
 		construct(ctx, "202612241300", migrateLibraryActions),
+		construct(ctx, "202612261200", migrateManualDescriptions),
 	}
 
 	return gormigrate.
@@ -1185,6 +1186,10 @@ func migrateArtistSortNames(tx *gorm.DB, _ MigrationContext) error {
 
 func migrateAlbumAnimatedCover(tx *gorm.DB, _ MigrationContext) error {
 	return tx.AutoMigrate(Album{}).Error
+}
+
+func migrateManualDescriptions(tx *gorm.DB, _ MigrationContext) error {
+	return tx.AutoMigrate(ArtistInfo{}, AlbumInfo{}).Error
 }
 
 func migrateAddListSortIndexes(tx *gorm.DB, _ MigrationContext) error {

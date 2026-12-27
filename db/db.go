@@ -735,6 +735,7 @@ type ArtistInfo struct {
 	MusicBrainzEndDate        string
 	MusicBrainzRelatedArtists string
 	ImageURL                  string
+	Manual                    bool `gorm:"not null; default:false"` // LastFMBiography was written by an admin, so lookups must keep it
 }
 
 func (p *ArtistInfo) GetLastFMSimilarArtists() []string { return splitList(p.LastFMSimilarArtists) }
@@ -763,6 +764,7 @@ type AlbumInfo struct {
 	LastFMGenres              string
 	MusicBrainzID             string
 	MusicBrainzDisambiguation string
+	Manual                    bool `gorm:"not null; default:false"` // LastFMNotes was written by an admin, so lookups must keep it
 }
 
 func (p *AlbumInfo) GetLastFMGenres() []string { return splitList(p.LastFMGenres) }

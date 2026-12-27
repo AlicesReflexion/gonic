@@ -258,9 +258,6 @@ func (a *ArtistInfoCache) Lookup(ctx context.Context, artist *db.Artist) (*db.Ar
 		// non-fatal
 	}
 
-	if info.Bio.Summary != "" {
-		artistInfo.LastFMBiography = info.Bio.Summary
-	}
 	if info.URL != "" {
 		artistInfo.LastFMURL = info.URL
 	}
@@ -307,11 +304,56 @@ func (a *ArtistInfoCache) Lookup(ctx context.Context, artist *db.Artist) (*db.Ar
 		artistInfo.SetLastFMTopTracks(tracks)
 	}
 
-	if err := a.db.Save(&artistInfo).Error; err != nil {
+	if err := a.db.Transaction(func(tx *db.DB) error {
+		return saveInfo(tx, &artistInfo, info.Bio.Summary)
+	}); err != nil {
 		return nil, fmt.Errorf("save upstream info: %w", err)
 	}
 
 	return &artistInfo, nil
+}
+
+// saveInfo saves what a lookup found. the biography is taken from the db again, as an admin may
+// have written one since the lookup started.
+func saveInfo(tx *db.DB, artistInfo *db.ArtistInfo, lastFMBiography string) error {
+	var current db.ArtistInfo
+	if err := tx.Find(&current, "id=?", artistInfo.ID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return fmt.Errorf("find current artist info: %w", err)
+	}
+	artistInfo.Manual = current.Manual
+	artistInfo.LastFMBiography = current.LastFMBiography
+	if !current.Manual && lastFMBiography != "" {
+		artistInfo.LastFMBiography = lastFMBiography
+	}
+	return tx.Save(artistInfo).Error
+}
+
+// SetManualBiography stores a biography that lookups never replace. an empty one hands the
+// artist back to Last.fm, which is asked again the next time someone views the artist.
+func SetManualBiography(dbc *db.DB, artistID int, biography string) error {
+	return dbc.Transaction(func(tx *db.DB) error {
+		var info db.ArtistInfo
+		if err := tx.Find(&info, "id=?", artistID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return fmt.Errorf("find artist info: %w", err)
+		}
+		switch {
+		case biography == "" && !info.Manual:
+			return nil
+		case biography == "":
+			return tx.Model(&info).UpdateColumns(map[string]any{
+				"last_fm_biography": "", "manual": false, "updated_at": time.Unix(0, 0),
+			}).Error
+		case info.ID == 0:
+			// expired from the start, so that the rest of the info still gets looked up
+			return tx.Create(&db.ArtistInfo{
+				ID: artistID, LastFMBiography: biography, Manual: true, UpdatedAt: time.Unix(0, 0),
+			}).Error
+		default:
+			return tx.Model(&info).UpdateColumns(map[string]any{
+				"last_fm_biography": biography, "manual": true,
+			}).Error
+		}
+	})
 }
 
 func (a *ArtistInfoCache) Refresh() error {
@@ -353,6 +395,10 @@ func (a *ArtistInfoCache) RefreshContext(ctx context.Context) error {
 }
 
 func Biography(info *db.ArtistInfo) string {
+	if info.Manual {
+		return info.LastFMBiography
+	}
+
 	var mbParts []string
 	if d := info.MusicBrainzDisambiguation; d != "" {
 		mbParts = append(mbParts, d)

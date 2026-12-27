@@ -221,3 +221,61 @@ func TestGetCachedAndRefreshStaleHit(t *testing.T) {
 	}, 2*time.Second, 5*time.Millisecond)
 	require.Equal(t, int32(1), calls.Load())
 }
+
+func TestManualBiography(t *testing.T) {
+	t.Parallel()
+
+	m := mockfs.New(t)
+	m.AddItems()
+	m.ScanAndClean()
+	artist := firstArtist(t, m)
+
+	const manual = "Line one <3.\n\nLine two  ."
+	var onLookup func()
+	cache := New(m.DB(), newTestLastFM(t, func() { onLookup() }), nil)
+	lookup := func(during func()) *db.ArtistInfo {
+		onLookup = during
+		require.NoError(t, m.DB().Model(&db.ArtistInfo{}).UpdateColumn("updated_at", time.Unix(0, 0)).Error)
+		info, err := cache.GetOrLookup(context.Background(), artist.ID)
+		require.NoError(t, err)
+		return info
+	}
+	set := func(text string) {
+		require.NoError(t, SetManualBiography(m.DB(), artist.ID, text))
+	}
+
+	// nothing to hand back to Last.fm yet
+	set("")
+	_, err := cache.Get(context.Background(), artist.ID)
+	require.Error(t, err)
+
+	// written before the first lookup. the lookup still runs, and fills in only the rest
+	set(manual)
+	looked := false
+	onLookup = func() { looked = true }
+	info, err := cache.GetOrLookup(context.Background(), artist.ID)
+	require.NoError(t, err)
+	require.True(t, looked)
+	require.Equal(t, manual, Biography(info))
+	require.NotEmpty(t, info.ImageURL)
+	info.MusicBrainzArea = "London"
+	require.Equal(t, manual, Biography(info))
+
+	// handed back to Last.fm, which is asked again without waiting for the info to expire
+	set("")
+	onLookup = func() {}
+	info, err = cache.GetOrLookup(context.Background(), artist.ID)
+	require.NoError(t, err)
+	require.False(t, info.Manual)
+	require.Equal(t, "Summary", Biography(info))
+
+	// written while a lookup is running
+	require.Equal(t, manual, Biography(lookup(func() { set(manual) })))
+	info, err = cache.Get(context.Background(), artist.ID)
+	require.NoError(t, err)
+	require.True(t, info.Manual)
+	require.Equal(t, manual, Biography(info))
+
+	// and handed back while one is running
+	require.Equal(t, "Summary", Biography(lookup(func() { set("") })))
+}

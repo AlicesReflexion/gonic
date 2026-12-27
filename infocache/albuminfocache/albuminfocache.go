@@ -475,9 +475,6 @@ func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.Album
 		}
 		albumInfo.SetLastFMGenres(names)
 	}
-	if info.Wiki.Content != "" {
-		albumInfo.LastFMNotes = info.Wiki.Content
-	}
 	if info.URL != "" {
 		albumInfo.LastFMURL = info.URL
 	}
@@ -507,7 +504,7 @@ func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.Album
 		// so transient/auth/raced Last.fm errors do not lock out enrichment for 30d.
 		if release != nil {
 			if err := a.db.Transaction(func(tx *db.DB) error {
-				if err := tx.Save(&albumInfo).Error; err != nil {
+				if err := saveInfo(tx, &albumInfo, info.Wiki.Content); err != nil {
 					return fmt.Errorf("save musicbrainz info: %w", err)
 				}
 				if err := tx.Model(&albumInfo).UpdateColumn("updated_at", prevUpdatedAt).Error; err != nil {
@@ -523,7 +520,7 @@ func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.Album
 
 	if a.lastfmClient != nil && errors.Is(lastfmErr, lastfm.ErrNotConfigured) {
 		if err := a.db.Transaction(func(tx *db.DB) error {
-			if err := tx.Save(&albumInfo).Error; err != nil {
+			if err := saveInfo(tx, &albumInfo, info.Wiki.Content); err != nil {
 				return fmt.Errorf("save upstream info: %w", err)
 			}
 			if err := tx.SetSetting(settingHasUnconfiguredRows, "1"); err != nil {
@@ -536,14 +533,63 @@ func (a *AlbumInfoCache) Lookup(ctx context.Context, album *db.Album) (*db.Album
 		return &albumInfo, nil
 	}
 
-	if err := a.db.Save(&albumInfo).Error; err != nil {
+	if err := a.db.Transaction(func(tx *db.DB) error {
+		return saveInfo(tx, &albumInfo, info.Wiki.Content)
+	}); err != nil {
 		return nil, fmt.Errorf("save upstream info: %w", err)
 	}
 
 	return &albumInfo, nil
 }
 
+// saveInfo saves what a lookup found. the notes are taken from the db again, as an admin may
+// have written some since the lookup started.
+func saveInfo(tx *db.DB, albumInfo *db.AlbumInfo, lastFMNotes string) error {
+	var current db.AlbumInfo
+	if err := tx.Find(&current, "id=?", albumInfo.ID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return fmt.Errorf("find current album info: %w", err)
+	}
+	albumInfo.Manual = current.Manual
+	albumInfo.LastFMNotes = current.LastFMNotes
+	if !current.Manual && lastFMNotes != "" {
+		albumInfo.LastFMNotes = lastFMNotes
+	}
+	return tx.Save(albumInfo).Error
+}
+
+// SetManualNotes stores notes that lookups never replace. empty ones hand the album back to
+// Last.fm, which is asked again the next time someone views the album.
+func SetManualNotes(dbc *db.DB, albumID int, notes string) error {
+	return dbc.Transaction(func(tx *db.DB) error {
+		var info db.AlbumInfo
+		if err := tx.Find(&info, "id=?", albumID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return fmt.Errorf("find album info: %w", err)
+		}
+		switch {
+		case notes == "" && !info.Manual:
+			return nil
+		case notes == "":
+			return tx.Model(&info).UpdateColumns(map[string]any{
+				"last_fm_notes": "", "manual": false, "updated_at": time.Unix(0, 0),
+			}).Error
+		case info.ID == 0:
+			// expired from the start, so that the rest of the info still gets looked up
+			return tx.Create(&db.AlbumInfo{
+				ID: albumID, LastFMNotes: notes, Manual: true, UpdatedAt: time.Unix(0, 0),
+			}).Error
+		default:
+			return tx.Model(&info).UpdateColumns(map[string]any{
+				"last_fm_notes": notes, "manual": true,
+			}).Error
+		}
+	})
+}
+
 func Notes(info *db.AlbumInfo) string {
+	if info.Manual {
+		return info.LastFMNotes
+	}
+
 	lastFMNotes := lastfm.CleanText(info.LastFMNotes)
 
 	var mbInfo string
