@@ -44,6 +44,7 @@ func newDescriptionsTestController(t *testing.T) *Controller {
 		{db.Album{LeftPath: "Weezer/", RightPath: "2016", TagTitle: "Weezer", TagAlbumArtist: "Weezer"}, []string{"Weezer"}},
 		{db.Album{RightPath: "pinkerton", TagTitle: "Pinkerton", TagAlbumArtist: "Weezer"}, []string{"Weezer"}},
 		{db.Album{RightPath: "garbology", TagTitle: "Garbology", TagAlbumArtist: "Aesop Rock × Blockhead"}, []string{"Aesop Rock", "Blockhead"}},
+		{db.Album{RightPath: "duets", TagTitle: "Duets", TagAlbumArtist: "Björk & Bonnie “Prince” Billy"}, []string{"Björk"}},
 		{db.Album{RightPath: "dont", TagTitle: "Don't", TagAlbumArtist: "billy woods"}, []string{"billy woods"}},
 	} {
 		require.NoError(t, dbc.Create(&a.album).Error)
@@ -93,6 +94,9 @@ func TestFindDescription(t *testing.T) {
 		{name: "album", artist: "weezer", album: "pinkerton", found: []string{"Pinkerton"}},
 		{name: "album in there twice", artist: "Weezer", album: "Weezer", found: []string{"Weezer", "Weezer"}},
 		{name: "album by its whole credit", artist: "aesop rock × blockhead", album: "Garbology", found: []string{"Garbology"}},
+		{name: "album by its whole credit without accents", artist: "bjork & bonnie \"prince\" billy", album: "Duets", found: []string{"Duets"}},
+		{name: "album by its whole credit in upper case", artist: "BJÖRK & BONNIE “PRINCE” BILLY", album: "Duets", found: []string{"Duets"}},
+		{name: "album by one of its artists without accents", artist: "bjork", album: "Duets", found: []string{"Duets"}},
 		{name: "album by one of its artists", artist: "Blockhead", album: "Garbology", found: []string{"Garbology"}},
 		{name: "album with a curly quote", artist: "billy woods", album: "Don’t", found: []string{"Don't"}},
 		{name: "album by another artist", artist: "Björk", album: "Pinkerton"},

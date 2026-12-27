@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/jinzhu/gorm"
@@ -29,6 +30,7 @@ type descriptionMatch struct {
 	ID            specid.ID
 	Name, Detail  string
 	artist, album string
+	credits       []string // albums by several artists can be found by the whole credit, or by any one of them
 }
 
 func (c *Controller) ServeEditDescription(r *http.Request) *Response {
@@ -148,14 +150,17 @@ func (c *Controller) artistMatches(artist string) ([]*descriptionMatch, error) {
 }
 
 func (c *Controller) albumMatches(artist, album string) ([]*descriptionMatch, error) {
-	artists, albums := spellings(artist), spellings(album)
-	return c.findAlbums(c.dbc.
-		Where("tag_title COLLATE NOCASE IN (?) OR tag_title_u_dec COLLATE NOCASE IN (?)", albums, albums).
-		// albums by several artists can be found by the whole credit, or by any one of them
-		Where(`tag_album_artist COLLATE NOCASE IN (?) OR tag_album_artist_credit COLLATE NOCASE IN (?) OR albums.id IN (
-			SELECT album_id FROM album_credits JOIN artists ON artists.id=album_credits.artist_id
-			WHERE role=? AND (name COLLATE NOCASE IN (?) OR name_u_dec COLLATE NOCASE IN (?)))`,
-			artists, artists, db.RoleAlbumArtist, artists, artists))
+	matches, err := c.findAlbums(c.dbc.Where(
+		"tag_title COLLATE NOCASE IN (?) OR tag_title_u_dec COLLATE NOCASE IN (?)", spellings(album), spellings(album)))
+	if err != nil {
+		return nil, err
+	}
+	// there is no plain spelling of whole credits in the db, so compare them here
+	return slices.DeleteFunc(matches, func(match *descriptionMatch) bool {
+		return !slices.ContainsFunc(match.credits, func(credit string) bool {
+			return strings.EqualFold(credit, artist) || strings.EqualFold(plainSpelling(credit), plainSpelling(artist))
+		})
+	}), nil
 }
 
 func (c *Controller) findArtists(q *gorm.DB) ([]*descriptionMatch, error) {
@@ -187,17 +192,22 @@ func (c *Controller) findArtists(q *gorm.DB) ([]*descriptionMatch, error) {
 
 func (c *Controller) findAlbums(q *gorm.DB) ([]*descriptionMatch, error) {
 	var albums []*db.Album
-	if err := q.Order("left_path, right_path").Find(&albums).Error; err != nil {
+	if err := q.Preload("Credits", "role=?", db.RoleAlbumArtist).Preload("Credits.Artist").Order("left_path, right_path").Find(&albums).Error; err != nil {
 		return nil, fmt.Errorf("find albums: %w", err)
 	}
 	matches := make([]*descriptionMatch, 0, len(albums))
 	for _, album := range albums {
+		credits := []string{album.TagAlbumArtist, album.TagAlbumArtistCredit}
+		for _, credit := range album.Credits {
+			credits = append(credits, credit.Artist.Name)
+		}
 		matches = append(matches, &descriptionMatch{
-			ID:     *album.SID(),
-			Name:   album.TagTitle,
-			Detail: fmt.Sprintf("by %s, in %s", album.TagAlbumArtist, path.Join(album.LeftPath, album.RightPath)),
-			artist: album.TagAlbumArtist,
-			album:  album.TagTitle,
+			ID:      *album.SID(),
+			Name:    album.TagTitle,
+			Detail:  fmt.Sprintf("by %s, in %s", album.TagAlbumArtist, path.Join(album.LeftPath, album.RightPath)),
+			artist:  album.TagAlbumArtist,
+			album:   album.TagTitle,
+			credits: credits,
 		})
 	}
 	return matches, nil
@@ -206,5 +216,9 @@ func (c *Controller) findAlbums(q *gorm.DB) ([]*descriptionMatch, error) {
 // spellings returns the name as it was typed, and in plain latin letters and punctuation like in
 // the *_u_dec columns. phones like to type curly quotes, for example.
 func spellings(name string) []string {
-	return []string{name, cmp.Or(unidecode.Unidecode(name), name)}
+	return []string{name, plainSpelling(name)}
+}
+
+func plainSpelling(name string) string {
+	return cmp.Or(unidecode.Unidecode(name), name)
 }
