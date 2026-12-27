@@ -27,7 +27,8 @@
 @layer base {
   form,
   input,
-  select {
+  select,
+  textarea {
     all: unset;
     appearance: none;
     display: block;
@@ -41,6 +42,10 @@
 input[type],
 select {
   @apply h-6 px-2 leading-[1.5] w-full min-w-[3rem] md:min-w-[8rem] box-border bg-white text-gray-600 shadow-none border-0 outline outline-1 outline-gray-400/50 cursor-pointer overflow-hidden whitespace-nowrap text-ellipsis;
+}
+
+textarea {
+  @apply p-2 leading-[1.5] w-full min-h-64 box-border bg-white text-gray-600 text-left outline outline-1 outline-gray-400/50 cursor-text whitespace-pre-wrap break-words overflow-auto resize-y;
 }
 
 input[type="button"],

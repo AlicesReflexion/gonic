@@ -113,6 +113,8 @@ func New(dbc *db.DB, userCache *db.UserCache, sessDB *gormstore.Store, scanner *
 	c.Handle("GET /update_lastfm_api_key", adminChain(resp(c.ServeUpdateLastFMAPIKey)))
 	c.Handle("POST /update_lastfm_api_key_do", adminChain(resp(c.ServeUpdateLastFMAPIKeyDo)))
 	c.Handle("POST /update_album_files_do", adminChain(resp(c.ServeUpdateAlbumFilesDo)))
+	c.Handle("GET /edit_description", adminChain(resp(c.ServeEditDescription)))
+	c.Handle("POST /edit_description_do", adminChain(resp(c.ServeEditDescriptionDo)))
 	c.Handle("POST /start_scan_inc_do", adminChain(resp(c.ServeStartScanIncDo)))
 	c.Handle("POST /start_scan_full_do", adminChain(resp(c.ServeStartScanFullDo)))
 	c.Handle("POST /add_podcast_do", adminChain(resp(c.ServePodcastAddDo)))
@@ -310,6 +312,9 @@ type templateData struct {
 
 	// avatar
 	Avatar []byte
+
+	// descriptions
+	Description descriptionData
 }
 
 func funcMap() template.FuncMap {

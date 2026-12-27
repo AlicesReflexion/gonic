@@ -1,0 +1,41 @@
+{{ component "layout" . }}
+{{ component "layout_user" . }}
+
+{{ component "block" (props .
+    "Icon" "music"
+    "Name" "descriptions"
+    "Desc" "enter only an artist for the biography, or an artist and an album for the album's notes"
+) }}
+    {{ component "description_search" . }}{{ end }}
+
+    {{ if .Description.Matches }}
+        <div class="text-left pt-3">
+            <div class="text-gray-900 font-bold">there are several, which one?</div>
+        </div>
+        {{ range $match := .Description.Matches }}
+            <div class="text-left">
+                <a href="{{ printf "/admin/edit_description?id=%s" $match.ID | path }}">{{ $match.Name }}</a>
+                <span class="text-gray-500">{{ $match.Detail }}</span>
+            </div>
+        {{ end }}
+    {{ end }}
+
+    {{ with $match := .Description.Selected }}
+        <form class="flex flex-col gap-2 pt-3" action="{{ printf "/admin/edit_description_do?id=%s" $match.ID | path }}" method="post">
+            <div class="text-left">
+                <label class="text-gray-900 font-bold" for="text">{{ $match.Name }}</label>
+                <span class="text-gray-500">{{ $match.Detail }}</span>
+            </div>
+            <div class="text-left font-medium text-gray-500">
+                {{ if $.Description.Manual }}written manually, so last.fm doesn't replace it. to go back to the one from last.fm, save it empty{{ else }}once saved, last.fm doesn't replace it anymore{{ end }}
+            </div>
+            <textarea id="text" name="text" placeholder="no description yet">{{ $.Description.Text }}</textarea>
+            <div class="ml-auto">
+                <input type="submit" value="save">
+            </div>
+        </form>
+    {{ end }}
+{{ end }}
+
+{{ end }}
+{{ end }}

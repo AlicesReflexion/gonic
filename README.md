@@ -18,7 +18,7 @@
 - multiple users, each with their own transcoding preferences, playlists, top tracks, top artists, etc.
 - [last.fm](https://www.last.fm/) scrobbling
 - [listenbrainz](https://listenbrainz.org/) scrobbling (thank you [spezifisch](https://github.com/spezifisch), [lxea](https://github.com/lxea))
-- artist similarities and biographies from the last.fm api
+- artist similarities and biographies from the last.fm api, or biographies and album notes of your own
 - support for multi valued tags like albumartists and genres ([see more](#multi-valued-tags-v016))
 - serving supplementary album files (booklets, scans, cues, logs) via the `albumFiles` opensubsonic extension ([see more](#album-supplementary-files))
 - keeping a copy of the library in sync, with a websocket for changes, stars, ratings and plays, via the `librarySync` opensubsonic extension ([see more](library/README.md))

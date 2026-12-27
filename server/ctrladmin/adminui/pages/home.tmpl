@@ -197,6 +197,16 @@
 
 {{ if .User.IsAdmin }}
 {{ component "block" (props .
+    "Icon" "music"
+    "Name" "descriptions"
+    "Desc" "write your own artist biographies and album notes. enter only an artist for the biography, or an artist and an album for the album's notes"
+) }}
+    {{ component "description_search" . }}{{ end }}
+{{ end }}
+{{ end }}
+
+{{ if .User.IsAdmin }}
+{{ component "block" (props .
     "Icon" "rss"
     "Name" "podcasts"
     "Desc" "you can add podcasts rss feeds here"
