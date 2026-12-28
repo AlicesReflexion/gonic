@@ -14,6 +14,7 @@ import (
 
 	"go.senan.xyz/gonic"
 	"go.senan.xyz/gonic/db"
+	"go.senan.xyz/gonic/relations"
 	"go.senan.xyz/gonic/scanner"
 	"go.senan.xyz/gonic/server/ctrladmin/adminui"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/specid"
@@ -202,7 +203,7 @@ func TestDescriptionsOnlyForAdmin(t *testing.T) {
 	require.NoError(t, dbc.Create(&user).Error)
 
 	sessDB := gormstore.New(dbc.DB, []byte("0123456789abcdef0123456789abcdef"))
-	controller, err := New(dbc, db.NewUserCache(dbc, time.Minute), sessDB, scanner.New(nil, dbc, nil, nil, "", false, nil), nil, nil, func(path string) string { return path })
+	controller, err := New(dbc, db.NewUserCache(dbc, time.Minute), sessDB, scanner.New(nil, dbc, nil, nil, "", false, nil), nil, nil, relations.New(dbc, nil, nil), func(path string) string { return path })
 	require.NoError(t, err)
 
 	request := func(user db.User, method, target, body string) *httptest.ResponseRecorder {

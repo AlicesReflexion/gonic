@@ -85,6 +85,14 @@ func (c *Controller) ServeHome(r *http.Request) *Response {
 		data.AlbumFilesDisabled = albumFilesDisabled == "true"
 	}
 
+	// song relations box
+	if user.IsAdmin {
+		data.SongRelations, err = c.songRelations.Progress(r.Context())
+		if err != nil {
+			return &Response{code: 500, err: fmt.Sprintf("error getting progress of song relations: %v", err)}
+		}
+	}
+
 	// transcoding box
 	err = c.dbc.
 		Where("user_id=?", user.ID).
@@ -451,6 +459,22 @@ func (c *Controller) ServeStartScanFullDo(_ *http.Request) *Response {
 		redirect: "/admin/home",
 		flashN:   []string{"full scan started. refresh for results"},
 	}
+}
+
+// ServeSongRelations is the part of the home page that main.js keeps up to date
+func (c *Controller) ServeSongRelations(r *http.Request) *Response {
+	progress, err := c.songRelations.Progress(r.Context())
+	if err != nil {
+		return &Response{code: 500, err: fmt.Sprintf("error getting progress of song relations: %v", err)}
+	}
+	return &Response{template: "song_relations", data: &templateData{SongRelations: progress}}
+}
+
+func (c *Controller) ServeStartSongRelationsDo(_ *http.Request) *Response {
+	if err := c.songRelations.Start(); err != nil {
+		return &Response{redirect: "/admin/home", flashW: []string{fmt.Sprintf("couldn't start: %v", err)}}
+	}
+	return &Response{redirect: "/admin/home", flashN: []string{"looking for song relations"}}
 }
 
 func (c *Controller) ServeCreateTranscodePrefDo(r *http.Request) *Response {

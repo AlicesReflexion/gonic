@@ -106,6 +106,8 @@ type source struct {
 	kick     chan struct{}
 	asking   atomic.Bool // false if there is nothing to do for a while
 	failures int         // in a row
+
+	pausedUntil atomic.Pointer[time.Time] // after failures
 }
 
 func (s *source) run(ctx context.Context) {
@@ -227,6 +229,8 @@ func (s *source) askAbout(ctx context.Context, song song) (time.Duration, error)
 		return 0, nil
 	}
 	pause := max(retryAfter, minPause)
+	until := time.Now().Add(pause)
+	s.pausedUntil.Store(&until)
 	log.Printf("couldn't get song relations from %s, trying again in %s: %v", s.name, pause, err)
 	return pause, nil
 }

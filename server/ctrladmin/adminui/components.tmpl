@@ -26,6 +26,27 @@
     </form>
 {{ end }}
 
+{{ define "song_relations" }}
+    {{ range $source := .SongRelations.Sources }}
+        <div class="pt-3">
+            <label>
+                <span class="font-bold">{{ $source.Name }}</span>
+                <span class="text-gray-500">{{ $source.Done }} of {{ $.SongRelations.Songs }} songs</span>
+                <progress class="w-full" value="{{ $source.Done }}" max="{{ $.SongRelations.Songs }}"></progress>
+            </label>
+            {{ if ge $source.Done $.SongRelations.Songs }}
+                <p class="text-green-500">done</p>
+            {{ else if not $source.PausedUntil.IsZero }}
+                <p class="text-gray-500" title="{{ $source.PausedUntil }}">
+                    {{ if $source.Limited }}enough requests for now{{ else }}no answer{{ end }}, goes on {{ $source.PausedUntil | dateHuman }}
+                </p>
+            {{ end }}
+            {{ if $source.Failed }}<p class="text-gray-500">{{ $source.Failed }} failed, they are tried again later</p>{{ end }}
+        </div>
+    {{ end }}
+    <p class="pt-3">{{ .SongRelations.Links }} relations between songs in the library</p>
+{{ end }}
+
 {{ define "ext_link" }}
     <a class="text-blue-500" href="{{ .Props.To }}" target="_blank" rel="noopener noreferrer">{{ slot }}</a>
 {{ end }}

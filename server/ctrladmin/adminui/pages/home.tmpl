@@ -198,6 +198,24 @@
 {{ if .User.IsAdmin }}
 {{ component "block" (props .
     "Icon" "music"
+    "Name" "song relations"
+    "Desc" "find out which songs sample, cover or remix each other, for clients that show it. musicbrainz takes some hours for a big library, and genius some days, as it only answers so many requests a day. new songs are looked up by themselves from then on"
+) }}
+    {{ if .SongRelations.Started }}
+        <div id="song-relations" data-url="{{ path "/admin/song_relations" }}">{{ component "song_relations" . }}{{ end }}</div>
+    {{ else if .CurrentLastFMAPIKey }}
+        <form class="inline-block" action="{{ path "/admin/start_song_relations_do" }}" method="post">
+            <input style="width: auto" type="submit" value="add song relations">
+        </form>
+    {{ else }}
+        <p class="text-gray-500">needs the last.fm api key</p>
+    {{ end }}
+{{ end }}
+{{ end }}
+
+{{ if .User.IsAdmin }}
+{{ component "block" (props .
+    "Icon" "music"
     "Name" "descriptions"
     "Desc" "write your own artist biographies and album notes. enter only an artist for the biography, or an artist and an album for the album's notes"
 ) }}

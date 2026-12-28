@@ -27,6 +27,7 @@ import (
 	"go.senan.xyz/gonic/handlerutil"
 	"go.senan.xyz/gonic/lastfm"
 	"go.senan.xyz/gonic/podcast"
+	"go.senan.xyz/gonic/relations"
 	"go.senan.xyz/gonic/scanner"
 	"go.senan.xyz/gonic/server/ctrladmin/adminui"
 	"go.senan.xyz/gonic/transcode"
@@ -48,12 +49,13 @@ type Controller struct {
 	scanner          *scanner.Scanner
 	podcasts         *podcast.Podcasts
 	lastfmClient     *lastfm.Client
+	songRelations    *relations.Finder
 	resolveProxyPath ProxyPathResolver
 }
 
 type ProxyPathResolver func(in string) string
 
-func New(dbc *db.DB, userCache *db.UserCache, sessDB *gormstore.Store, scanner *scanner.Scanner, podcasts *podcast.Podcasts, lastfmClient *lastfm.Client, resolveProxyPath ProxyPathResolver) (*Controller, error) {
+func New(dbc *db.DB, userCache *db.UserCache, sessDB *gormstore.Store, scanner *scanner.Scanner, podcasts *podcast.Podcasts, lastfmClient *lastfm.Client, songRelations *relations.Finder, resolveProxyPath ProxyPathResolver) (*Controller, error) {
 	c := Controller{
 		ServeMux: http.NewServeMux(),
 
@@ -63,6 +65,7 @@ func New(dbc *db.DB, userCache *db.UserCache, sessDB *gormstore.Store, scanner *
 		scanner:          scanner,
 		podcasts:         podcasts,
 		lastfmClient:     lastfmClient,
+		songRelations:    songRelations,
 		resolveProxyPath: resolveProxyPath,
 	}
 
@@ -113,6 +116,8 @@ func New(dbc *db.DB, userCache *db.UserCache, sessDB *gormstore.Store, scanner *
 	c.Handle("GET /update_lastfm_api_key", adminChain(resp(c.ServeUpdateLastFMAPIKey)))
 	c.Handle("POST /update_lastfm_api_key_do", adminChain(resp(c.ServeUpdateLastFMAPIKeyDo)))
 	c.Handle("POST /update_album_files_do", adminChain(resp(c.ServeUpdateAlbumFilesDo)))
+	c.Handle("GET /song_relations", adminChain(resp(c.ServeSongRelations)))
+	c.Handle("POST /start_song_relations_do", adminChain(resp(c.ServeStartSongRelationsDo)))
 	c.Handle("GET /edit_description", adminChain(resp(c.ServeEditDescription)))
 	c.Handle("POST /edit_description_do", adminChain(resp(c.ServeEditDescriptionDo)))
 	c.Handle("POST /start_scan_inc_do", adminChain(resp(c.ServeStartScanIncDo)))
@@ -300,6 +305,7 @@ type templateData struct {
 	TranscodeProfilesByCodec   map[transcode.CodecName][]string
 	TranscodeFormatsExhausted  bool
 	AlbumFilesDisabled         bool
+	SongRelations              relations.Progress
 
 	CurrentLastFMAPIKey    string
 	CurrentLastFMAPISecret string
