@@ -196,6 +196,30 @@ func (c *Client) TrackGetSimilarTracks(artistName, trackName string) (SimilarTra
 	return resp.SimilarTracks, nil
 }
 
+// TrackGetRelations returns the songs that a song samples, covers and so on, as one source knows them.
+// mbid and albumMBID can be empty
+func (c *Client) TrackGetRelations(ctx context.Context, source, artistName, trackName, mbid, albumMBID string) (Relations, error) {
+	apiKey, _, _, err := c.settings()
+	if err != nil {
+		return Relations{}, fmt.Errorf("get settings: %w", err)
+	}
+
+	params := url.Values{}
+	params.Add("method", "track.getRelations")
+	params.Add("api_key", apiKey)
+	params.Add("source", source)
+	params.Add("artist", artistName)
+	params.Add("track", trackName)
+	params.Add("mbid", mbid)
+	params.Add("albummbid", albumMBID)
+
+	resp, err := c.makeRequestContext(ctx, http.MethodGet, params)
+	if err != nil {
+		return Relations{}, fmt.Errorf("make request: %w", err)
+	}
+	return resp.Relations, nil
+}
+
 func (c *Client) ArtistGetSimilar(artistName string) (SimilarArtists, error) {
 	apiKey, _, _, err := c.settings()
 	if err != nil {

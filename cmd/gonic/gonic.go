@@ -43,6 +43,7 @@ import (
 	"go.senan.xyz/gonic/musicbrainz"
 	"go.senan.xyz/gonic/playlist"
 	"go.senan.xyz/gonic/podcast"
+	"go.senan.xyz/gonic/relations"
 	"go.senan.xyz/gonic/scanner"
 	"go.senan.xyz/gonic/scrobble"
 	"go.senan.xyz/gonic/server/ctrladmin"
@@ -295,6 +296,8 @@ func main() {
 		log.Panicf("error creating library: %v\n", err)
 	}
 
+	songRelations := relations.New(dbc, lastfmClient, scannr.IsScanning)
+
 	userCache := db.NewUserCache(dbc, 30*time.Second)
 
 	ctrlAdmin, err := ctrladmin.New(dbc, userCache, sessDB, scannr, podcast, lastfmClient, resolveProxyPath)
@@ -512,6 +515,11 @@ func main() {
 	errgrp.Go(func() error {
 		defer logJob("scrobble queue")()
 		return scrobbleQueue.Run(ctx)
+	})
+
+	errgrp.Go(func() error {
+		defer logJob("find song relations")()
+		return songRelations.Run(ctx)
 	})
 
 	errgrp.Go(func() error {

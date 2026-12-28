@@ -769,3 +769,34 @@ func TestAPIErrorClassificationAndIsConfigured(t *testing.T) {
 	require.Equal(t, uint(10), authAPIErr.Code)
 	require.True(t, authAPIErr.IsAuthError())
 }
+
+func TestTrackGetRelations(t *testing.T) {
+	t.Parallel()
+
+	client := lastfm.NewClientCustom("agent", mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/2.0/", r.URL.Path)
+		require.Equal(t, url.Values{
+			"method": {"track.getRelations"}, "api_key": {"key"}, "source": {"genius"},
+			"artist": {"JAY-Z"}, "track": {"Smile"}, "mbid": {"a"}, "albummbid": {"b"},
+		}, r.URL.Query())
+		fmt.Fprint(w, `<?xml version="1.0" encoding="UTF-8"?>
+			<lfm status="ok"><relations artist="JAY-Z" track="Smile" mbid="a">
+			<relation><type>samples</type><name>Love’s in Need of Love Today</name><artist>Stevie Wonder</artist><mbid>c</mbid><work/><source>musicbrainz</source><source>genius</source></relation>
+			<relation><type>cover_of</type><name>Smile</name><artist/><mbid/><work>d</work><source>genius</source></relation>
+			<work><mbid>d</mbid><name>Smile</name><cover>0</cover></work><work><mbid>e</mbid><name>Medley</name><cover>1</cover></work>
+			<source><name>musicbrainz</name><status>ok</status></source>
+			<source><name>genius</name><status>failed</status><retryafter>51840</retryafter></source>
+			</relations></lfm>`)
+	}), func() (string, string, string, error) { return "key", "", "", nil })
+
+	relations, err := client.TrackGetRelations(t.Context(), "genius", "JAY-Z", "Smile", "a", "b")
+	require.NoError(t, err)
+	require.Equal(t, lastfm.Relations{
+		Relations: []lastfm.Relation{
+			{Type: "samples", Name: "Love’s in Need of Love Today", Artist: "Stevie Wonder", MBID: "c"},
+			{Type: "cover_of", Name: "Smile", Work: "d"},
+		},
+		Works:   []lastfm.Work{{MBID: "d", Name: "Smile"}, {MBID: "e", Name: "Medley", Cover: true}},
+		Sources: []lastfm.RelationSource{{Name: "musicbrainz", Status: "ok"}, {Name: "genius", Status: "failed", RetryAfter: 51840}},
+	}, relations)
+}

@@ -1,0 +1,47 @@
+package db
+
+import (
+	"fmt"
+
+	"github.com/jinzhu/gorm"
+)
+
+// migrateSongRelations adds what package relations finds out about songs.
+//
+//   - song_lookups: which songs a source was asked about. retry is when to ask again in unix
+//     milliseconds, or null if there is no need to
+//   - song_relations: the answers, as they came. the related song is often not in the library
+//   - song_works: the compositions that a song performs
+func migrateSongRelations(tx *gorm.DB, _ MigrationContext) error {
+	for _, stmt := range []string{
+		`CREATE TABLE song_lookups (
+			source TEXT NOT NULL,
+			track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+			status TEXT NOT NULL, failures INTEGER NOT NULL DEFAULT 0, retry INTEGER,
+			PRIMARY KEY (source, track_id)
+		) WITHOUT ROWID`,
+		`CREATE INDEX idx_song_lookups_track_id ON song_lookups (track_id)`,
+		`CREATE INDEX idx_song_lookups_retry ON song_lookups (source, retry) WHERE retry IS NOT NULL`,
+		`CREATE TABLE song_relations (
+			track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+			source TEXT NOT NULL, type TEXT NOT NULL,
+			name TEXT NOT NULL, artist TEXT NOT NULL, mbid TEXT NOT NULL, work TEXT NOT NULL
+		)`,
+		`CREATE INDEX idx_song_relations_track_id ON song_relations (track_id)`,
+		`CREATE TABLE song_works (
+			track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+			mbid TEXT NOT NULL, name TEXT NOT NULL, cover BOOLEAN NOT NULL,
+			PRIMARY KEY (track_id, mbid)
+		) WITHOUT ROWID`,
+		// these tags are what the sources are asked with. the old answers stay until there are new ones
+		`CREATE TRIGGER song_lookups_retag AFTER UPDATE OF tag_title, tag_track_artist, tag_brainz_id ON tracks
+			WHEN (coalesce(OLD.tag_title, ''), coalesce(OLD.tag_track_artist, ''), coalesce(OLD.tag_brainz_id, ''))
+				<> (coalesce(NEW.tag_title, ''), coalesce(NEW.tag_track_artist, ''), coalesce(NEW.tag_brainz_id, ''))
+			BEGIN UPDATE song_lookups SET failures=0, retry=0 WHERE track_id=NEW.id; END`,
+	} {
+		if err := tx.Exec(stmt).Error; err != nil {
+			return fmt.Errorf("%s: %w", stmt, err)
+		}
+	}
+	return nil
+}

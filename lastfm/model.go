@@ -16,6 +16,7 @@ type (
 		LovedTracks    LovedTracks    `xml:"lovedtracks"`
 		User           User           `xml:"user"`
 		Scrobbles      Scrobbles      `xml:"scrobbles"`
+		Relations      Relations      `xml:"relations"`
 	}
 
 	Scrobbles struct {
@@ -201,5 +202,35 @@ type (
 		ArtistCount string `xml:"artist_count"`
 		AlbumCount  string `xml:"album_count"`
 		TrackCount  string `xml:"track_count"`
+	}
+
+	// Relations is the answer to track.getRelations, which is not a method of Last.fm, but of the shim
+	// that can take its place
+	Relations struct {
+		Relations []Relation       `xml:"relation"`
+		Works     []Work           `xml:"work"`
+		Sources   []RelationSource `xml:"source"`
+	}
+
+	// Relation reads from the song that was asked about to this one
+	Relation struct {
+		Type   string `xml:"type"`
+		Name   string `xml:"name"`
+		Artist string `xml:"artist"`
+		MBID   string `xml:"mbid"`
+		Work   string `xml:"work"` // MBID, if only the composition is known
+	}
+
+	// Work is a composition that the song performs
+	Work struct {
+		MBID  string `xml:"mbid"`
+		Name  string `xml:"name"`
+		Cover bool   `xml:"cover"`
+	}
+
+	RelationSource struct {
+		Name       string `xml:"name"`
+		Status     string `xml:"status"`
+		RetryAfter int    `xml:"retryafter"` // seconds
 	}
 )

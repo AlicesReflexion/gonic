@@ -212,6 +212,7 @@ const (
 
 	AlbumFilesDisabled SettingKey = "album_files_disabled"
 	SessionKey         SettingKey = "session_key"
+	SongRelations      SettingKey = "song_relations" // set once an admin wants them
 )
 
 func (db *DB) GetSetting(key SettingKey) (string, error) {
