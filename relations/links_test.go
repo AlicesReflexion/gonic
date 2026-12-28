@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/lastfm"
 )
 
@@ -76,6 +77,28 @@ func TestLinks(t *testing.T) {
 	f.exec(`UPDATE song_lookups SET retry=1`)
 	f.ask(Genius)
 	require.Equal(t, []string{"Sampler samples Sampled"}, f.links())
+}
+
+func TestLinkAfterScan(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	require.NoError(t, f.Start())
+	album := f.addAlbum("one")
+	f.addSong(album, "New", "Sampler", "new")
+	exact := f.addSong(album, "Old", "Exact", "old")
+	f.addSong(album, "Old", "Sampled", "another")
+	f.answers["genius Sampler"] = related(lastfm.Relation{Type: "samples", MBID: "old", Name: "Sampled", Artist: "Old"})
+	f.ask(Genius)
+	require.True(t, f.needsLinks())
+	require.Equal(t, []string{"Sampler samples Exact"}, f.links())
+	require.False(t, f.needsLinks())
+
+	// nobody is asked about anything when a song is removed, but the next best one takes its place
+	require.NoError(t, f.dbc.Delete(exact).Error)
+	require.NoError(t, f.dbc.SetSetting(db.LastScanTime, "1"))
+	require.True(t, f.needsLinks())
+	require.Equal(t, []string{"Sampler samples Sampled"}, f.links())
+	require.False(t, f.needsLinks())
 }
 
 func TestLinkWorks(t *testing.T) {

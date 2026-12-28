@@ -58,6 +58,7 @@ type Finder struct {
 	isScanning func() bool
 	sources    []*source
 	unlinked   atomic.Bool // there can be answers that updateLinks hasn't seen
+	linkedScan string      // time of the last scan that updateLinks has seen
 }
 
 func New(dbc *db.DB, asker Asker, isScanning func() bool) *Finder {

@@ -7,6 +7,8 @@ import (
 	"log"
 	"slices"
 	"time"
+
+	"go.senan.xyz/gonic/db"
 )
 
 const (
@@ -49,7 +51,7 @@ type link struct {
 	linkType string
 }
 
-// runLinks updates the links now and then while there are new answers, until ctx is done
+// runLinks updates the links now and then while there are new answers, and after scans, until ctx is done
 func (f *Finder) runLinks(ctx context.Context) {
 	var last time.Time
 	for {
@@ -58,7 +60,7 @@ func (f *Finder) runLinks(ctx context.Context) {
 			return
 		case <-time.After(linkCheck):
 		}
-		if f.isScanning() || (f.isAsking() && time.Since(last) < linkInterval) || !f.unlinked.Swap(false) {
+		if f.isScanning() || (f.isAsking() && time.Since(last) < linkInterval) || !f.needsLinks() {
 			continue
 		}
 		last = time.Now()
@@ -67,6 +69,19 @@ func (f *Finder) runLinks(ctx context.Context) {
 			f.unlinked.Store(true)
 		}
 	}
+}
+
+// needsLinks returns whether there are answers or a scan that the links don't know about yet. a scan that
+// only removes songs leads to no new answers, but another copy of such a song can take over its links
+func (f *Finder) needsLinks() bool {
+	scan, err := f.dbc.GetSetting(db.LastScanTime)
+	if err != nil {
+		log.Printf("error getting last scan time: %v", err)
+		return false
+	}
+	isScanned := scan != f.linkedScan
+	f.linkedScan = scan
+	return f.unlinked.Swap(false) || isScanned
 }
 
 func (f *Finder) isAsking() bool {
