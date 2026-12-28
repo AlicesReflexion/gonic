@@ -130,14 +130,24 @@ func (s *source) askSome(ctx context.Context) (time.Duration, error) {
 	if len(songs) == 0 {
 		return idlePause, nil
 	}
+	var failedAlbum string
 	for _, song := range songs {
 		// a scan has more important things to write
 		if s.isScanning() {
 			return scanPause, nil
 		}
+		// MusicBrainz is asked about the whole album, so the rest of it would fail too. they are still
+		// due the next time
+		if s.name == MusicBrainz && song.albumMBID != "" && song.albumMBID == failedAlbum {
+			continue
+		}
+		failures := s.failures
 		pause, err := s.askAbout(ctx, song)
 		if err != nil || pause > 0 {
 			return pause, err
+		}
+		if s.failures > failures {
+			failedAlbum = song.albumMBID
 		}
 	}
 	return 0, nil
@@ -241,6 +251,18 @@ func (s *source) store(ctx context.Context, song song, answer lastfm.Relations, 
 		return fmt.Errorf("begin: %w", err)
 	}
 	defer tx.Rollback() //nolint:errcheck
+
+	// a scan can have changed the tags since nextSongs, or removed the song. then the answer isn't
+	// about it anymore, and it is still due
+	var unchanged bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM tracks WHERE id=?
+		AND (coalesce(tag_track_artist, ''), coalesce(tag_title, ''), coalesce(tag_brainz_id, ''))=(?, ?, ?))`,
+		song.id, song.artist, song.title, song.mbid).Scan(&unchanged); err != nil {
+		return fmt.Errorf("check tags: %w", err)
+	}
+	if !unchanged {
+		return nil
+	}
 
 	if _, err := tx.ExecContext(ctx, `INSERT INTO song_lookups (source, track_id, status) VALUES (?, ?, ?)
 		ON CONFLICT DO UPDATE SET status=excluded.status, failures=0, retry=NULL`, s.name, song.id, status); err != nil {

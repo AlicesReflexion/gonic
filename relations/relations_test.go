@@ -37,10 +37,14 @@ type fixture struct {
 	answers  map[string]answer // by "source title"
 	asked    []string
 	scanning bool
+	during   func() // a request
 }
 
 func (f *fixture) TrackGetRelations(_ context.Context, source, artistName, trackName, mbid, albumMBID string) (lastfm.Relations, error) {
 	f.asked = append(f.asked, fmt.Sprintf("%s|%s|%s|%s", artistName, trackName, mbid, albumMBID))
+	if f.during != nil {
+		f.during()
+	}
 	a := f.answers[source+" "+trackName]
 	if a.status == "" {
 		a.status = "ok"
@@ -227,4 +231,42 @@ func TestFailures(t *testing.T) {
 	asked, pause = f.ask(MusicBrainz)
 	require.Len(t, asked, 2)
 	require.Equal(t, idlePause, pause)
+}
+
+func TestTagsChangeMeanwhile(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	require.NoError(t, f.Start())
+	track := f.addSong(f.addAlbum("one"), "a", "typo", "")
+	gone := f.addSong(f.addAlbum("two"), "a", "gone", "")
+	f.answers["genius typo"] = answer{status: "unknown"}
+	f.during = func() {
+		f.during = nil
+		track.TagTitle = "right"
+		require.NoError(t, f.dbc.Save(track).Error)
+		require.NoError(t, f.dbc.Delete(gone).Error)
+	}
+	asked, _ := f.ask(Genius)
+	require.Equal(t, []string{"a|gone||album-two", "a|typo||album-one", "a|right||album-one"}, asked)
+	require.Equal(t, 1, f.count(`song_lookups WHERE status='ok'`))
+	require.Equal(t, 1, f.count(`song_lookups`))
+}
+
+func TestAlbumFails(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	require.NoError(t, f.Start())
+	one, two := f.addAlbum("one"), f.addAlbum("two")
+	for i := range 4 {
+		f.addSong(one, "a", fmt.Sprintf("one %d", i), "")
+		f.addSong(two, "a", fmt.Sprintf("two %d", i), "")
+		f.answers[fmt.Sprintf("musicbrainz two %d", i)] = answer{status: "failed", retryAfter: 60}
+	}
+	// the other album doesn't have to wait
+	asked, pause := f.ask(MusicBrainz)
+	require.Equal(t, "a|two 0||album-two", asked[0])
+	require.Equal(t, []string{"a|one 0||album-one", "a|one 1||album-one", "a|one 2||album-one", "a|one 3||album-one"}, asked[1:5])
+	// then there is nothing left but this one
+	require.Len(t, asked, 8)
+	require.Equal(t, minPause, pause)
 }
