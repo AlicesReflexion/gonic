@@ -14,6 +14,7 @@ import (
 	"log"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.senan.xyz/gonic/db"
@@ -56,10 +57,12 @@ type Finder struct {
 	asker      Asker
 	isScanning func() bool
 	sources    []*source
+	unlinked   atomic.Bool // there can be answers that updateLinks hasn't seen
 }
 
 func New(dbc *db.DB, asker Asker, isScanning func() bool) *Finder {
 	f := &Finder{dbc: dbc, db: dbc.DB.DB(), asker: asker, isScanning: isScanning}
+	f.unlinked.Store(true)
 	for _, name := range []string{MusicBrainz, Genius} {
 		f.sources = append(f.sources, &source{Finder: f, name: name, kick: make(chan struct{}, 1)})
 	}
@@ -91,6 +94,7 @@ func (f *Finder) Run(ctx context.Context) error {
 	for _, s := range f.sources {
 		wg.Go(func() { s.run(ctx) })
 	}
+	wg.Go(func() { f.runLinks(ctx) })
 	wg.Wait()
 	return ctx.Err()
 }
@@ -99,7 +103,8 @@ type source struct {
 	*Finder
 	name     string
 	kick     chan struct{}
-	failures int // in a row
+	asking   atomic.Bool // false if there is nothing to do for a while
+	failures int         // in a row
 }
 
 func (s *source) run(ctx context.Context) {
@@ -127,6 +132,7 @@ func (s *source) askSome(ctx context.Context) (time.Duration, error) {
 	if err != nil {
 		return 0, fmt.Errorf("get next songs: %w", err)
 	}
+	s.asking.Store(len(songs) > 0)
 	if len(songs) == 0 {
 		return idlePause, nil
 	}
@@ -144,6 +150,7 @@ func (s *source) askSome(ctx context.Context) (time.Duration, error) {
 		failures := s.failures
 		pause, err := s.askAbout(ctx, song)
 		if err != nil || pause > 0 {
+			s.asking.Store(pause < linkInterval)
 			return pause, err
 		}
 		if s.failures > failures {
@@ -291,5 +298,6 @@ func (s *source) store(ctx context.Context, song song, answer lastfm.Relations, 
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
+	s.unlinked.Store(true)
 	return nil
 }

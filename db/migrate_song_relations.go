@@ -12,6 +12,8 @@ import (
 //     milliseconds, or null if there is no need to
 //   - song_relations: the answers, as they came. the related song is often not in the library
 //   - song_works: the compositions that a song performs
+//   - song_links: the relations between songs that are both in the library. made from all of the above,
+//     so it can always be made again
 func migrateSongRelations(tx *gorm.DB, _ MigrationContext) error {
 	for _, stmt := range []string{
 		`CREATE TABLE song_lookups (
@@ -33,6 +35,14 @@ func migrateSongRelations(tx *gorm.DB, _ MigrationContext) error {
 			mbid TEXT NOT NULL, name TEXT NOT NULL, cover BOOLEAN NOT NULL,
 			PRIMARY KEY (track_id, mbid)
 		) WITHOUT ROWID`,
+		`CREATE TABLE song_links (
+			id INTEGER PRIMARY KEY,
+			from_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+			to_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+			type TEXT NOT NULL,
+			UNIQUE (from_id, to_id, type)
+		)`,
+		`CREATE INDEX idx_song_links_to_id ON song_links (to_id)`,
 		// these tags are what the sources are asked with. the old answers stay until there are new ones
 		`CREATE TRIGGER song_lookups_retag AFTER UPDATE OF tag_title, tag_track_artist, tag_brainz_id ON tracks
 			WHEN (coalesce(OLD.tag_title, ''), coalesce(OLD.tag_track_artist, ''), coalesce(OLD.tag_brainz_id, ''))
