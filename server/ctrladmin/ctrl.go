@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/dustin/go-humanize"
+	gcontext "github.com/gorilla/context"
 	"github.com/gorilla/sessions"
 	"github.com/philippta/go-template/html/template"
 	"github.com/sentriz/gormstore"
@@ -116,7 +117,7 @@ func New(dbc *db.DB, userCache *db.UserCache, sessDB *gormstore.Store, scanner *
 	c.Handle("GET /update_lastfm_api_key", adminChain(resp(c.ServeUpdateLastFMAPIKey)))
 	c.Handle("POST /update_lastfm_api_key_do", adminChain(resp(c.ServeUpdateLastFMAPIKeyDo)))
 	c.Handle("POST /update_album_files_do", adminChain(resp(c.ServeUpdateAlbumFilesDo)))
-	c.Handle("GET /song_relations", adminChain(resp(c.ServeSongRelations)))
+	c.Handle("GET /song_relations", adminChain(withoutSession(resp(c.ServeSongRelations))))
 	c.Handle("POST /start_song_relations_do", adminChain(resp(c.ServeStartSongRelationsDo)))
 	c.Handle("GET /edit_description", adminChain(resp(c.ServeEditDescription)))
 	c.Handle("POST /edit_description_do", adminChain(resp(c.ServeEditDescriptionDo)))
@@ -138,6 +139,7 @@ func New(dbc *db.DB, userCache *db.UserCache, sessDB *gormstore.Store, scanner *
 func withSession(sessDB *gormstore.Store) handlerutil.Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			defer gcontext.Clear(r) // sessDB stores what it loaded there, and nobody else removes it
 			session, err := sessDB.Get(r, gonic.Name)
 			if err != nil {
 				http.Error(w, fmt.Sprintf("error getting session: %s", err), 500)
@@ -212,6 +214,14 @@ type Response struct {
 type (
 	handlerAdmin func(r *http.Request) *Response
 )
+
+// withoutSession is for what a page loads by itself every few seconds. a response with a session stores a
+// new one each time, and takes the messages that are meant for the next page
+func withoutSession(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), CtxSession, nil)))
+	})
+}
 
 func respHandler(templateFS embed.FS, resolvePath func(string) string) func(next handlerAdmin) http.Handler {
 	tmpl := template.Must(template.

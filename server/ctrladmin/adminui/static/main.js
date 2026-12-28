@@ -4,11 +4,14 @@ for (const input of document.querySelectorAll("input.auto-submit, select.auto-su
 
 // the progress of song relations
 const relations = document.querySelector("#song-relations");
-if (relations) {
-  setInterval(async () => {
-    if (document.hidden) return;
-    const resp = await fetch(relations.dataset.url).catch(() => null);
-    // a redirect goes to the login page
-    if (resp?.ok && !resp.redirected) relations.innerHTML = await resp.text();
-  }, 5000);
-}
+const updateRelations = async () => {
+  if (!document.hidden) {
+    try {
+      const resp = await fetch(relations.dataset.url);
+      if (resp.redirected) return; // to the login page
+      if (resp.ok) relations.innerHTML = await resp.text();
+    } catch {} // the server is restarting, or there is no network
+  }
+  setTimeout(updateRelations, 5000);
+};
+if (relations) setTimeout(updateRelations, 5000);

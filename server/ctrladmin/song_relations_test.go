@@ -9,11 +9,15 @@ import (
 	"testing"
 	"time"
 
+	gcontext "github.com/gorilla/context"
+	"github.com/sentriz/gormstore"
 	"github.com/stretchr/testify/require"
 
+	"go.senan.xyz/gonic"
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/lastfm"
 	"go.senan.xyz/gonic/relations"
+	"go.senan.xyz/gonic/scanner"
 	"go.senan.xyz/gonic/server/ctrladmin/adminui"
 )
 
@@ -77,4 +81,42 @@ func TestSongRelations(t *testing.T) {
 	require.Contains(t, progress, "0 of 5 songs")
 	require.Contains(t, progress, "enough requests for now, goes on 5 hours from now")
 	require.Contains(t, progress, " failed, they are tried again later")
+}
+
+// the page asks for the progress all the time, so that mustn't leave anything behind
+func TestSongRelationsSession(t *testing.T) {
+	t.Parallel()
+
+	dbc := newMockDB(t)
+	admin := db.User{Name: "boss", Password: "pw", IsAdmin: true}
+	require.NoError(t, dbc.Create(&admin).Error)
+	sessDB := gormstore.New(dbc.DB, []byte("0123456789abcdef0123456789abcdef"))
+	songRelations := relations.New(dbc, asker{}, nil)
+	require.NoError(t, songRelations.Start())
+	controller, err := New(dbc, db.NewUserCache(dbc, time.Minute), sessDB, scanner.New(nil, dbc, nil, nil, "", false, nil), nil, nil, songRelations, func(path string) string { return path })
+	require.NoError(t, err)
+
+	login := httptest.NewRequest(http.MethodGet, "/", nil)
+	session, err := sessDB.New(login, gonic.Name)
+	require.NoError(t, err)
+	session.Values["user"] = admin.ID
+	rec := httptest.NewRecorder()
+	require.NoError(t, sessDB.Save(login, rec, session))
+	cookies := rec.Result().Cookies() //nolint:bodyclose // a recorder's body needs no closing
+
+	for range 3 {
+		req := httptest.NewRequest(http.MethodGet, "/song_relations", nil)
+		for _, cookie := range cookies {
+			req.AddCookie(cookie)
+		}
+		rec := httptest.NewRecorder()
+		controller.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusOK, rec.Code)
+		require.Contains(t, rec.Body.String(), "relations between songs in the library")
+		_, ok := gcontext.GetAllOk(req)
+		require.False(t, ok)
+	}
+	var sessions int
+	require.NoError(t, dbc.Table("sessions").Count(&sessions).Error)
+	require.Equal(t, 1, sessions)
 }
