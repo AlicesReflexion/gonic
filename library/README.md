@@ -104,6 +104,30 @@ Everyone who is credited for an album or a song. `getArtists` only has those wit
 
 `id` (string, only used here), `name` (string), `albumCount` and `songCount` (number).
 
+### relations
+
+Songs that sample, cover or remix each other, if both are in the library. A row reads like a sentence, `from` `type` `to`: `tr-1` `samples` `tr-2`.
+
+| column | type   |                                                                    |
+| ------ | ------ | ------------------------------------------------------------------ |
+| `id`   | string | only used here                                                     |
+| `from` | string | song that is made from the other one. it samples, or covers, or …  |
+| `type` | string |                                                                    |
+| `to`   | string | song that was there before. it is sampled, or covered, or …        |
+
+| `type`                                                                                       | `from` …                                               |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `samples`                                                                                    | uses a piece of the recording `to`                     |
+| `interpolates`                                                                               | plays or sings a part of `to` anew                     |
+| `cover_of`                                                                                   | is a cover of `to`                                     |
+| `mashes_up`                                                                                  | is a mashup of `to` and others, with a row for each    |
+| `remix_of`, `edit_of`, `live_version_of`, `instrumental_of`, `acapella_of`, `karaoke_of`     | is this version of `to`                                |
+| `based_on`                                                                                   | is based on `to` in another way, like with new lyrics  |
+
+Each relation is there once. So for everything about a song, look for it in `from` and in `to`. If the library has a song several times, there can be a row for each of them.
+
+The table is empty until an admin presses "add song relations". From then on it fills up over days, with new rows every ten minutes at most.
+
 ### userAlbums, userArtists, userSongs
 
 What belongs to the user. Rows are only there for what is starred or rated, or was played. A starred album whose folder has no songs anymore has a row here, but none in `albums`. Keep the row, but don't show it. If the album comes back, its row here isn't sent again.

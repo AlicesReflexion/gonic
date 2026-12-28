@@ -63,7 +63,7 @@ func (c *client) load(fresh bool) {
 	for name := range file.Tables {
 		c.tables[name] = map[string]map[string]any{}
 	}
-	require.Len(t, c.tables, 7)
+	require.Len(t, c.tables, 8)
 	c.apply(file)
 }
 
@@ -378,4 +378,27 @@ func TestTrim(t *testing.T) {
 	addRows(2 * maxChanges)
 	f.restart()
 	require.Equal(t, 2, generations()) // where the oldest changes are from, and now
+}
+
+func TestRelations(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	_, one := f.track(0, 0, 0)
+	_, two := f.track(1, 1, 1)
+	f.exec(`INSERT INTO song_links (from_id, to_id, type) VALUES (?, ?, 'samples')`, one, two)
+	c := f.newClient(1)
+	c.requireUpToDate()
+	id := fmt.Sprintf("re-%d", f.id(`SELECT id FROM song_links`))
+	require.Equal(t, map[string]map[string]any{
+		id: {"id": id, "from": fmt.Sprintf("tr-%d", one), "type": "samples", "to": fmt.Sprintf("tr-%d", two)},
+	}, c.tables["relations"])
+
+	f.exec(`INSERT INTO song_links (from_id, to_id, type) VALUES (?, ?, 'cover_of')`, two, one)
+	c.requireUpToDate()
+	require.Len(t, c.tables["relations"], 2)
+
+	f.exec(`DELETE FROM tracks WHERE id=?`, two)
+	c.requireUpToDate()
+	require.Empty(t, c.tables["relations"])
 }

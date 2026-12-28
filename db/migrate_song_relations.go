@@ -15,6 +15,7 @@ import (
 //   - song_links: the relations between songs that are both in the library. made from all of the above,
 //     so it can always be made again
 func migrateSongRelations(tx *gorm.DB, _ MigrationContext) error {
+	const markDirty = `INSERT INTO library_dirty VALUES (%d, 0, %s.id) ON CONFLICT DO NOTHING;`
 	for _, stmt := range []string{
 		`CREATE TABLE song_lookups (
 			source TEXT NOT NULL,
@@ -48,6 +49,9 @@ func migrateSongRelations(tx *gorm.DB, _ MigrationContext) error {
 			WHEN (coalesce(OLD.tag_title, ''), coalesce(OLD.tag_track_artist, ''), coalesce(OLD.tag_brainz_id, ''))
 				<> (coalesce(NEW.tag_title, ''), coalesce(NEW.tag_track_artist, ''), coalesce(NEW.tag_brainz_id, ''))
 			BEGIN UPDATE song_lookups SET failures=0, retry=0 WHERE track_id=NEW.id; END`,
+		// for package library, see migrateLibraryChanges. links are never updated
+		`CREATE TRIGGER library_song_links_insert AFTER INSERT ON song_links BEGIN ` + fmt.Sprintf(markDirty, LibraryRelation, "NEW") + ` END`,
+		`CREATE TRIGGER library_song_links_delete AFTER DELETE ON song_links BEGIN ` + fmt.Sprintf(markDirty, LibraryRelation, "OLD") + ` END`,
 	} {
 		if err := tx.Exec(stmt).Error; err != nil {
 			return fmt.Errorf("%s: %w", stmt, err)

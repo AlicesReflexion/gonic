@@ -19,6 +19,7 @@ const (
 	LibraryUserAlbum
 	LibraryUserArtist
 	LibraryUserSong
+	LibraryRelation
 )
 
 // migrateLibraryChanges adds the tables behind package library.

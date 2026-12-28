@@ -152,6 +152,17 @@ func newTables(musicFolders []MusicFolder) []*table {
 			where: `1`,
 		},
 		{
+			// see package relations
+			kind: db.LibraryRelation, name: "relations", idPrefix: "re-", key: "song_links.id",
+			columns: []column{
+				{"from", `json_quote('tr-'||from_id)`, nil},
+				{"type", `json_quote(type)`, nil},
+				{"to", `json_quote('tr-'||to_id)`, nil},
+			},
+			from:  `song_links`,
+			where: `1`,
+		},
+		{
 			kind: db.LibraryUserAlbum, name: "userAlbums", idPrefix: "al-", key: "albums.id", ofUser: true,
 			columns: []column{starred, rating},
 			from: `albums
