@@ -63,10 +63,11 @@ func newTables(musicFolders []MusicFolder) []*table {
 					WHERE c.album_id=albums.id AND c.role='albumartist')`, nil},
 				{"created", `CAST(round(unixepoch(albums.created_at, 'subsec')*1000) AS INTEGER)`, nil},
 				{"year", `nullif(albums.tag_year, 0)`, nil},
-				{"genres", `(SELECT json_group_array(genres.name ORDER BY album_genres.inherited, genres.id) FROM album_genres
+				{"genres", `(SELECT json_group_array(genres.name ORDER BY album_genres.inherited, album_genres.manual DESC, genres.id) FROM album_genres
 					JOIN genres ON genres.id=album_genres.genre_id
 					WHERE album_genres.album_id=albums.id)`, nil},
-				{"lastFmGenres", `(SELECT nullif(last_fm_genres, '') FROM album_infos WHERE album_infos.id=albums.id)`, cleanGenres},
+				{"lastFmGenres", `(SELECT nullif(last_fm_genres, '') FROM album_infos WHERE album_infos.id=albums.id
+					AND NOT EXISTS (SELECT 1 FROM album_genres WHERE album_genres.album_id=albums.id AND manual))`, cleanGenres},
 				{"songCount", `(SELECT count(*) FROM tracks WHERE tracks.album_id=albums.id)`, nil},
 				{"duration", `(SELECT coalesce(sum(length), 0) FROM tracks WHERE tracks.album_id=albums.id)`, nil},
 				{"coverArt", `json_quote(CASE
@@ -122,7 +123,7 @@ func newTables(musicFolders []MusicFolder) []*table {
 				{"track", `nullif(tracks.tag_track_number, 0)`, nil},
 				{"discNumber", `nullif(tracks.tag_disc_number, 0)`, nil},
 				{"year", `nullif(tracks.tag_year, 0)`, nil},
-				{"genres", `(SELECT json_group_array(genres.name ORDER BY track_genres.inherited, genres.id) FROM track_genres
+				{"genres", `(SELECT json_group_array(genres.name ORDER BY track_genres.inherited, track_genres.manual DESC, genres.id) FROM track_genres
 					JOIN genres ON genres.id=track_genres.genre_id
 					WHERE track_genres.track_id=tracks.id)`, nil},
 				{"duration", `coalesce(tracks.length, 0)`, nil},

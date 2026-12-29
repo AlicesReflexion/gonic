@@ -16,15 +16,19 @@ import (
 //
 //   - genres: https://rateyourmusic.com/genres/, and the few that are only in the filters of the
 //     charts, as they are about to become descriptors. but not the category that holds those
+//   - descriptors: the filters of https://rateyourmusic.com/charts/
 //
-//go:embed rym_genres.tsv
+//go:embed rym_genres.tsv rym_descriptors.tsv
 var rymFS embed.FS
 
 // RYMList is a list from Rate Your Music. it's a tree, except that an entry can have several parents.
 // the entries are in the table of that name, and their parents in the one that ends with _parents
 type RYMList string
 
-const RYMGenres RYMList = "rym_genres"
+const (
+	RYMGenres      RYMList = "rym_genres"
+	RYMDescriptors RYMList = "rym_descriptors"
+)
 
 type RYMEntry struct {
 	ID      int    `json:"id"`
@@ -114,6 +118,17 @@ func (t *GenreTree) Ancestors(names []string) []string {
 		}
 	}
 	return ret
+}
+
+// SetAlbumDescriptors replaces the descriptors of an album. call it in a transaction
+func (db *DB) SetAlbumDescriptors(albumID int, descriptorIDs []int) error {
+	if err := db.Exec(`DELETE FROM album_descriptors WHERE album_id=?`, albumID).Error; err != nil {
+		return fmt.Errorf("delete old descriptors: %w", err)
+	}
+	if err := db.InsertBulkLeftMany("album_descriptors", []string{"album_id", "descriptor_id"}, albumID, descriptorIDs); err != nil {
+		return fmt.Errorf("insert descriptors: %w", err)
+	}
+	return nil
 }
 
 // createRYMList adds the tables of a list, and fills them from the embedded file

@@ -118,6 +118,7 @@ func (db *DB) Migrate(ctx MigrationContext) error {
 		construct(ctx, "202612261200", migrateManualDescriptions),
 		construct(ctx, "202612271200", migrateSongRelations),
 		construct(ctx, "202612291200", migrateGenreTree),
+		construct(ctx, "202612291300", migrateManualGenres),
 	}
 
 	return gormigrate.
@@ -1242,6 +1243,27 @@ func migrateGenreTree(tx *gorm.DB, _ MigrationContext) error {
 			}
 		}
 		return nil
+	})
+}
+
+// migrateManualGenres adds what an admin can pick for albums. there is nowhere else to get descriptors
+// from, so all of them are manual
+func migrateManualGenres(tx *gorm.DB, _ MigrationContext) error {
+	return tx.Transaction(func(tx *gorm.DB) error {
+		if err := tx.AutoMigrate(AlbumGenre{}, TrackGenre{}).Error; err != nil {
+			return fmt.Errorf("add manual columns: %w", err)
+		}
+		if err := createRYMList(tx, RYMDescriptors); err != nil {
+			return fmt.Errorf("create descriptors: %w", err)
+		}
+		return tx.Exec(`
+			CREATE TABLE album_descriptors (
+				album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+				descriptor_id INTEGER NOT NULL REFERENCES rym_descriptors(id) ON DELETE CASCADE,
+				PRIMARY KEY (album_id, descriptor_id)
+			) WITHOUT ROWID;
+			CREATE INDEX idx_album_descriptors_descriptor_id ON album_descriptors (descriptor_id);
+		`).Error
 	})
 }
 

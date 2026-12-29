@@ -47,8 +47,8 @@ All folders with songs in them.
 | `artists`          | artist ref[]         | can be empty, `getAlbumList2` leaves these albums out                                       |
 | `created`          | time                 |                                                                                             |
 | `year`             | number or null       |                                                                                             |
-| `genres`           | string[]             | with everything they are a part of after them: "Free Jazz", "Avant-Garde Jazz", "Jazz"      |
-| `lastFmGenres`     | string[] or null     | `getAlbum` has these first, then those of `genres` that aren't among them, ignoring case    |
+| `genres`           | string[]             | with everything they are a part of after them: "Free Jazz", "Avant-Garde Jazz", "Jazz". first those an admin picked |
+| `lastFmGenres`     | string[] or null     | `getAlbum` has these first, then those of `genres` that aren't among them, ignoring case. null if an admin picked genres |
 | `songCount`        | number               |                                                                                             |
 | `duration`         | number               |                                                                                             |
 | `coverArt`         | string or null       | for `getCoverArt`                                                                           |

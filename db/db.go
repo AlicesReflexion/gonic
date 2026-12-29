@@ -252,11 +252,11 @@ type Genre struct {
 	Name string `gorm:"not null; unique_index"`
 }
 
-// GenresInOrder is for preloading the genres of albums and tracks. those they inherit come last, so
-// that the first one is the most telling
+// GenresInOrder is for preloading the genres of albums and tracks. the manual ones come first, and those
+// they inherit last, so that the first one is the most telling
 func GenresInOrder(joinTable string) func(*gorm.DB) *gorm.DB {
 	return func(q *gorm.DB) *gorm.DB {
-		return q.Order(joinTable + ".inherited, genres.id")
+		return q.Order(joinTable + ".inherited, " + joinTable + ".manual DESC, genres.id")
 	}
 }
 
@@ -535,6 +535,7 @@ type TrackGenre struct {
 	TrackID   int  `gorm:"not null; unique_index:idx_track_id_genre_id" sql:"default: null; type:int REFERENCES tracks(id) ON DELETE CASCADE"`
 	GenreID   int  `gorm:"not null; unique_index:idx_track_id_genre_id" sql:"default: null; type:int REFERENCES genres(id) ON DELETE CASCADE"`
 	Inherited bool `gorm:"not null; default:false"`
+	Manual    bool `gorm:"not null; default:false"` // picked for the album by an admin
 }
 
 type TrackISRC struct {
@@ -550,7 +551,8 @@ type AlbumLabel struct {
 type AlbumGenre struct {
 	AlbumID   int  `gorm:"not null; unique_index:idx_album_id_genre_id" sql:"default: null; type:int REFERENCES albums(id) ON DELETE CASCADE"`
 	GenreID   int  `gorm:"not null; unique_index:idx_album_id_genre_id" sql:"default: null; type:int REFERENCES genres(id) ON DELETE CASCADE"`
-	Inherited bool `gorm:"not null; default:false"`
+	Inherited bool `gorm:"not null; default:false"` // only there because of others, so never manual
+	Manual    bool `gorm:"not null; default:false"` // picked by an admin, so scans must keep it
 }
 
 type AlbumDiscTitle struct {

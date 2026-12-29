@@ -138,7 +138,12 @@ func (c *Controller) ServeGetAlbum(r *http.Request) *spec.Response {
 
 	sub := spec.NewResponse()
 	sub.Album = spec.NewAlbumByTags(album, album.Credits)
-	if c.lastFMClient != nil && c.lastFMClient.IsConfigured() && c.albumInfoCache != nil &&
+	// an admin knows better than Last.fm
+	var manualGenres int
+	if err := c.dbc.Model(db.AlbumGenre{}).Where("album_id=? AND manual", album.ID).Count(&manualGenres).Error; err != nil {
+		return spec.NewError(0, "count manual genres: %v", err)
+	}
+	if manualGenres == 0 && c.lastFMClient != nil && c.lastFMClient.IsConfigured() && c.albumInfoCache != nil &&
 		album.TagAlbumArtist != "" && album.TagTitle != "" {
 		info, err := c.albumInfoCache.GetCachedAndRefresh(r.Context(), album.ID)
 		if err != nil {

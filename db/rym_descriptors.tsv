@@ -1,0 +1,516 @@
+20085	religious	38325
+20178	political	38325
+20198	pagan	38325
+21329	sexual	37942
+21331	drugs	37942
+21334	LGBTQ	37942
+21425	meditative	38725
+21466	philosophical	37942
+21468	instrumental	38543
+21492	crime	37942
+21611	sad	25374
+21634	sports	37942
+21682	acoustic	38328
+21771	science fiction	37942
+21814	satanism	38325
+25374	mood	
+25590	mythology	37942
+27331	romantic	25374
+27408	happy	25374
+27409	history	37942
+27518	sombre	21611
+27551	sensual	25374
+27552	mellow	25374
+27613	propaganda	20178
+27824	satirical	37943
+27978	fantasy	37942
+28353	urban	37944
+30799	Wall of Sound	31745
+31745	production	38765
+34141	lobit	31745
+37644	lonely	21611
+37657	misanthropic	37943
+37665	anxious	25374
+37666	quirky	25374
+37669	energetic	25374
+37689	melancholic	21611
+37858	lyrics	
+37870	anarchism	20178
+37922	nationalism	20178
+37940	hypnotic	37944
+37942	theme	
+37943	tone	37858
+37944	atmosphere	
+37949	passionate	25374
+37951	ethereal	37944
+37970	angry	25374
+37981	soothing	27552
+37990	longing	25374
+37991	depressive	21611
+38012	mechanical	37944
+38014	natural	37944
+38033	mysterious	37944
+38073	space	37942
+38074	apocalyptic	37944
+38075	dark	37944
+38077	futuristic	37944
+38081	nihilistic	21466
+38083	epic	37944
+38084	scary	25374
+38085	peaceful	37944
+38086	warm	37944
+38089	aquatic	38014
+38090	autumn	39263
+38091	spring	39263
+38093	cold	37944
+38095	uplifting	25374
+38102	bittersweet	25374
+38196	playful	25374
+38233	lo-fi	38543
+38257	winter	39263
+38258	summer	39263
+38261	occult	37942
+38262	protest	20178
+38264	sarcastic	37943
+38306	suspenseful	37944
+38307	infernal	38075
+38308	cryptic	37943
+38316	war	37942
+38317	apathetic	37943
+38320	nature	37942
+38324	vulgar	37943
+38325	ideology	37942
+38326	love	37942
+38327	composition	38765
+38328	ensemble	39084
+38338	death	37942
+38340	suicide	38338
+38348	ominous	38075
+38349	breakup	38326
+38350	humorous	37943
+38376	aleatory	38327
+38384	uncommon time signatures	38327
+38417	improvisation	38327
+38419	surreal	37944
+38447	manic	37669
+38449	spiritual	37944
+38484	aggressive	25374
+38494	sparse	38543
+38499	optimistic	37943
+38500	pessimistic	37943
+38501	serious	37943
+38502	hateful	37943
+38503	poetic	37943
+38512	a cappella	38328
+38514	martial	37944
+38527	melodic	38543
+38528	rhythmic	38543
+38529	technical	38543
+38531	atmospheric	38543
+38540	psychedelic	37944
+38543	style	
+38547	folklore	37942
+38560	boastful	37943
+38576	violence	37942
+38577	atonal	38543
+38581	sentimental	25374
+38607	repetitive	38543
+38645	raw	38543
+38647	forest	38014
+38648	rain	38014
+38649	desert	38014
+38650	tribal	37944
+38653	tropical	38014
+38669	nocturnal	37944
+38675	noisy	38543
+38680	funereal	38075
+38681	ritualistic	37944
+38682	chaotic	38543
+38684	pastoral	37944
+38698	lush	38543
+38699	heavy	38543
+38700	soft	38543
+38701	complex	38543
+38704	eclectic	38543
+38716	introspective	37942
+38725	calm	25374
+38759	patriotic	37942
+38765	technique	
+38813	existential	21466
+38817	antireligious	38325
+38819	dense	38543
+38825	conscious	37942
+38850	anthemic	38543
+38853	medieval	37944
+38871	deadpan	64844
+38889	rebellious	37943
+38928	minimalistic	38543
+38936	self-hatred	37942
+39008	alienation	37942
+39059	party	37944
+39084	form	
+39086	suite	39084
+39087	medley	39084
+39088	ballad	39084
+39129	abstract	37942
+39130	monologue	39084
+39135	lethargic	25374
+39140	sampling	31745
+39156	fairy tale	37942
+39157	intro	39216
+39159	outro	39216
+39160	interlude	39216
+39161	skit	39084
+39162	silence	39084
+39215	reprise	39216
+39216	section	39084
+39232	alcohol	21331
+39262	Christian	20085
+39263	seasonal	37944
+39301	educational	37942
+39302	holiday	37942
+39304	male vocalist	64844
+39305	female vocalist	64844
+39306	vocal group	38328
+39307	dissonant	38543
+39311	Islamic	20085
+39331	Christmas	39302
+39332	Halloween	39302
+39398	generative music	38327
+39400	progressive	38543
+39401	avant-garde	38543
+39405	paranormal	37942
+39412	triumphant	38095
+39421	movement	39216
+39434	hedonism	37942
+39448	androgynous vocals	64844
+39534	disturbing	25374
+39561	parody	39084
+39563	choral	38328
+39592	concept album	39084
+39599	orchestral	38328
+39601	polyphonic	38543
+39607	microtonal	38543
+56875	nonbinary vocalist	64844
+61822	Hindu	20085
+61824	animals	38320
+61825	Sikh	20085
+61826	Buddhist	20085
+61829	polyrhythm	38327
+61830	family	37942
+61831	transgender	21334,62637
+61832	friendship	37942
+61840	lesbian	21334
+61844	food	37942
+61846	theatrical	38543
+61848	macabre	37942
+61850	travel	37942
+61854	money	37942
+61860	bright	37944
+61872	socialism	20178
+61883	bouncy	38528
+61885	vegetarianism	38325
+61891	fashion	37942
+61892	diss	39084
+61941	duet	38328
+61961	pacifism	38325
+61974	cannabis	21331
+61985	internet	37942
+61991	feminism	38325,62637
+61996	domestic	37942
+61999	Judaic	20085
+62009	ageing	37942
+62019	dystopian	37942
+62021	Carnaval	39302
+62046	stream of consciousness	37858
+62069	infidelity	38326,62368
+62070	angular	38543
+62092	nostalgia	37942
+62093	narrative	37858
+62107	about music	37942
+62108	conservatism	20178
+62109	poverty	61854
+62110	altruistic	37943
+62115	posse cut	38328
+62116	vehicles	37942
+62129	pastiche	39084
+62132	antiquity	27409
+62161	homicide	38338,38576
+62162	storm	38014
+62181	video games	37942
+62189	regret	38716
+62190	paranoia	37942
+62195	bisexual	21334
+62196	envy	37942
+62200	disease	62216
+62212	literature	37942
+62214	nonbinary	21334,62637
+62215	environmentalism	20178,38320
+62216	health	37942
+62240	opioids	21331
+62293	childhood	37942
+62346	grief	37942
+62368	betrayal	37942
+62371	school	37942
+62386	pirates	37942
+62398	suburban	37942
+62400	guns	37942
+62401	fame	37942
+62403	film	63306
+62426	prison	37942
+62429	mental health	62216
+62440	beach	37944
+62441	escapism	37942
+62461	maximalist	38543
+62467	piercing	38543
+62509	Bahá'í	20085
+62513	loyalty	37942
+62553	dancing	37942
+62599	fitness	62216
+62602	television	37942
+62610	police	65857
+62622	prehistory	27409
+62631	cyberpunk	21771,62019
+62632	through-composed	38327
+62637	gender	37942
+62643	call and response	38327
+62658	afterlife	37942
+62668	marriage	37942
+62669	self-love	37942
+62670	conspiracy	37942
+62684	menacing	37943
+62699	parenthood	61830
+62701	addiction	62429
+62703	failure	37942
+62707	cocaine	21331
+62708	comics	62212,63306
+62710	jamming	38417
+62711	provocative	37943
+62722	sleep	37942
+62745	leisure	37942
+62754	work	37942
+62777	Rastafari	20085
+62778	hazy	37944
+62795	lyrical dissonance	37858
+62800	dreams	62722
+62805	insecure	37943
+62834	free rhythm	38327
+62869	adolescence	37942
+62870	smooth	38543
+62871	birthday	37942
+62886	triple meter	38327
+62917	obsession	37942
+62928	Wild West	37942
+62934	anticolonialism	20178
+62935	gay	21334
+62936	rubato	38765
+62946	dark humor	38350
+62980	Vikings	37942
+62981	Jain	20085
+63001	sobriety	62216
+63002	apology	37942
+63028	community	37942
+63029	anime and manga	63306
+63030	greed	37942
+63043	punchy	38528
+63053	wrestling	21634
+63068	hallucinogens	21331
+63083	aliens	37942
+63086	anti-authoritarian	20178
+63124	basketball	21634
+63138	Biblical	62212
+63183	gambling	61854
+63218	bassy	38543
+63234	disaster	37942
+63256	science	37942
+63257	cosmetics	61891
+63263	mountains	38014
+63270	horror	37942
+63301	time	37942
+63305	technology	37942
+63306	visual arts	37942
+63307	radio	37942
+63345	robots	63305
+63370	nightlife	37942
+63378	gore	38576,61848
+63396	pets	61824
+63412	courage	37942
+63460	cozy	37944
+63470	compassionate	37943
+63520	unaccompanied solo	38328
+63535	cynical	37943
+63565	drought	63234
+63592	freestyle	38417
+63602	vocal chops	64844
+63603	talk-singing	64844
+63620	trauma	62429
+63621	crackly	38543
+63691	vengeance	37942
+63703	hunting	37942
+63707	farming	62754
+63710	plants	38320
+63712	skateboarding	21634
+63718	migration	37942
+63750	leitmotif	38765
+63822	harsh vocals	64844
+63830	revolution	20178
+63836	buzzy	38543
+63893	crooning	64844
+63899	twinkling	37944
+63900	entertainment industry	37942
+63901	mining	62754
+63904	monophonic	38543
+63932	mathematics	37942
+63936	gang vocals	64844
+63957	fuzzy	38543
+63972	fishing	37942
+63990	muffled	38543
+64046	flirting	37942
+64055	pitched-up vocals	64844
+64064	gallop	38327
+64073	cavernous	37944
+64110	boxing	21634
+64148	cars	62116
+64160	yarling	64844
+64178	nonlexical vocables	64844
+64200	daytime	37944
+64233	code-mixing	37858
+64266	womanhood	62637
+64267	manhood	62637
+64312	antidiscrimination	38825
+64352	racing	21634
+64359	divorce	62668
+64368	stomping	38528
+64392	association football	21634
+64438	pitched-down vocals	64844
+64447	vampires	64573
+64451	desolate	37944
+64472	individuality	37942
+64477	theft	21492
+64573	monsters	37942
+64576	decay	37942
+64609	antidrug	21331
+64686	callback	37942
+64740	squelchy	38543
+64746	rejection	37942
+64750	blast beats	38765
+64783	sing-rapping	64844
+64817	flowers	63710
+64818	fans	37942
+64820	antiracism	64312
+64823	fire	37942
+64828	wordplay	37858
+64833	whispering	64844
+64838	maritime	37942
+64844	vocals	
+64852	morning	37944
+64871	evening	37944
+64877	shamanism	37942
+64878	whistling	64844
+64879	nicotine	21331
+64920	everyday life	37942
+64921	unrequited love	38326
+64946	shopping	37942
+64947	ghosts	39405,62658
+64986	healing	37942
+65033	indigeneity	37942
+65075	falsetto	64844
+65076	cosmic horror	63270
+65078	humming	64178
+65103	injury	62216
+65113	scat singing	64178
+65118	dialogue	37858
+65223	plodding	38528
+65268	trains	62116
+65363	birds	61824
+65369	horses	61824
+65426	cats	61824
+65486	beauty	37942
+65490	baseball	21634
+65520	belting	64844
+65529	ticking	38543
+65530	secrets	37942
+65547	growling	63822
+65555	memory	37942
+65566	shrieking	63822
+65572	gratitude	37942
+65577	chugging	38528
+65643	farewell	37942
+65652	utopian	37942
+65661	gender dysphoria	62429,62637
+65699	list song	37858
+65702	sassy	37943
+65719	success	37942
+65720	alter ego	37942
+65735	color	37942
+65740	dishonesty	37942
+65755	phones	37942
+65757	anticonsumerism	38325
+65760	toasting	64844
+65769	boredom	37942
+65812	homesickness	37942
+65828	wetland	38014
+65837	cautionary	37943
+65841	four on the floor	38543
+65856	interpolation	38765
+65857	law	37942
+65923	throat singing	64844
+65927	grassland	38014
+65930	pig squealing	63822
+65963	whistle register	64844
+65969	long-distance relationship	38326
+65971	older adulthood	37942
+66002	warbly	38543
+66053	stuttering vocals	64844
+66090	murmuring	64844
+66149	epistolary	37858
+66171	jewelry	61891
+66173	aviation	37942
+66181	Moon	37942
+66206	Sun	37942
+66220	reversing	38765
+66236	skronky	39307
+66296	kissing	37942
+66343	kink	21329
+66401	gothic	38075
+66438	fear	37942
+66475	monarchy	37942
+66480	dogs	61824
+66500	mixed meter	38327
+66505	bugs	61824
+66544	trucks	62116
+66642	creative process	37942
+66691	wind	38014
+66698	gurgling vocals	65547
+66799	exile	63718
+66876	freedom	37942
+66879	tone clusters	38765
+66880	circus	37942
+66882	Southern Gothic	66401
+66897	clanging	38543
+66898	tunnel screaming	63822
+66980	disappointment	37942
+67015	siblings	61830
+67070	card games	37942
+67074	confusion	37942
+67097	vacation	62745
+67098	surfing	21634
+67132	HIV and AIDS	62200
+67173	reincarnation	62658
+67182	swing rhythm	38327
+67278	raspy vocals	64844
+67279	pandemic	62200,63234
+67315	downtuning	38765
+67398	amphibians	61824
+67413	collective improvisation	38417
+67419	fry screaming	63822
+67420	confectionery	61844
+67452	modal harmony	38327
+67559	animal vocalist	64844
+67585	droning	38543
+67640	motorcycles	62116
+67644	mysticism	37942
+67662	propulsive	38543
+67663	percussive	38543
+67686	clicking	38543
+67695	breakbeats	38765

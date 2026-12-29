@@ -455,17 +455,13 @@ func (s *Scanner) scanDir(st *State, absPath string) error {
 //nolint:gocyclo
 func (s *Scanner) populateTrackAndArtists(tx *db.DB, st *State, first bool, album *db.Album, track *db.Track, timeSpec times.Timespec, trprops tags.Properties, trags tags.Tags, basename, absPath string) error {
 	genreNames := tags.ReadValues(trags, tags.Genre, s.multiValueSettings[tags.Genre])
-	genreNames, inheritedNames, err := s.withInheritedGenres(tx, genreNames)
+	manualGenreNames, err := manualGenres(tx, album.ID)
 	if err != nil {
-		return fmt.Errorf("get inherited genres: %w", err)
+		return fmt.Errorf("get manual genres: %w", err)
 	}
-	genreIDs, err := populateGenres(tx, genreNames)
+	genres, err := s.genreRows(tx, manualGenreNames, genreNames)
 	if err != nil {
 		return fmt.Errorf("populate genres: %w", err)
-	}
-	inheritedGenreIDs, err := populateGenres(tx, inheritedNames)
-	if err != nil {
-		return fmt.Errorf("populate inherited genres: %w", err)
 	}
 
 	modTime, createTime := timeSpec.ModTime(), timeSpec.ModTime()
@@ -514,7 +510,7 @@ func (s *Scanner) populateTrackAndArtists(tx *db.DB, st *State, first bool, albu
 			return fmt.Errorf("populate album: %w", err)
 		}
 
-		if err := populateAlbumGenres(tx, album, genreIDs, inheritedGenreIDs); err != nil {
+		if err := populateAlbumGenres(tx, album.ID, genres); err != nil {
 			return fmt.Errorf("populate album genres: %w", err)
 		}
 
@@ -535,7 +531,7 @@ func (s *Scanner) populateTrackAndArtists(tx *db.DB, st *State, first bool, albu
 	if err := populateTrack(tx, s.scanEmbeddedCover, album, track, trprops, trags, basename, int(stat.Size()), createTime); err != nil {
 		return fmt.Errorf("process %q: %w", basename, err)
 	}
-	if err := populateTrackGenres(tx, track, genreIDs, inheritedGenreIDs); err != nil {
+	if err := populateTrackGenres(tx, track.ID, genres); err != nil {
 		return fmt.Errorf("populate track genres: %w", err)
 	}
 
@@ -756,71 +752,11 @@ func populateArtist(tx *db.DB, artistName, musicBrainzID string) (*db.Artist, er
 		FirstOrCreate(&artist).Error
 }
 
-// withInheritedGenres returns the genres, and those that they are a part of
-func (s *Scanner) withInheritedGenres(tx *db.DB, tagged []string) ([]string, []string, error) {
-	if len(s.genreTree) == 0 {
-		s.rymGenreTreeMu.Lock()
-		defer s.rymGenreTreeMu.Unlock()
-		if s.rymGenreTree == nil {
-			tree, err := tx.GetGenreTree()
-			if err != nil {
-				return nil, nil, fmt.Errorf("get genre tree: %w", err)
-			}
-			s.rymGenreTree = tree
-		}
-		names := make([]string, 0, len(tagged))
-		for _, name := range tagged {
-			names = append(names, s.rymGenreTree.Name(strings.TrimSpace(name)))
-		}
-		return names, s.rymGenreTree.Ancestors(names), nil
-	}
-
-	direct := map[string]struct{}{}
-	for _, name := range tagged {
-		direct[name] = struct{}{}
-	}
-	var inherited []string
-	for parent, descendants := range s.genreTree {
-		if _, ok := direct[parent]; ok {
-			continue
-		}
-		for _, desc := range descendants {
-			if _, ok := direct[desc]; ok {
-				inherited = append(inherited, parent)
-				break
-			}
-		}
-	}
-	return tagged, inherited, nil
-}
-
-func populateGenres(tx *db.DB, names []string) ([]int, error) {
-	var filteredNames []string
-	for _, name := range names {
-		if clean := strings.TrimSpace(name); clean != "" {
-			filteredNames = append(filteredNames, clean)
-		}
-	}
-	if len(filteredNames) == 0 {
-		return []int{}, nil
-	}
-	var ids []int
-	for _, name := range filteredNames {
-		var genre db.Genre
-		if err := tx.FirstOrCreate(&genre, db.Genre{Name: name}).Error; err != nil {
-			return nil, fmt.Errorf("find or create genre: %w", err)
-		}
-		ids = append(ids, genre.ID)
-	}
-	return ids, nil
-}
-
-func populateTrackGenres(tx *db.DB, track *db.Track, directIDs, inheritedIDs []int) error {
-	if err := tx.Where("track_id=?", track.ID).Delete(db.TrackGenre{}).Error; err != nil {
+func populateTrackGenres(tx *db.DB, trackID int, rows [][]any) error {
+	if err := tx.Where("track_id=?", trackID).Delete(db.TrackGenre{}).Error; err != nil {
 		return fmt.Errorf("delete old track genre records: %w", err)
 	}
-	rows := genreRows(directIDs, inheritedIDs)
-	if err := tx.InsertBulkLeftManyRows("track_genres", []string{"track_id", "genre_id", "inherited"}, track.ID, rows); err != nil {
+	if err := tx.InsertBulkLeftManyRows("track_genres", append([]string{"track_id"}, genreColumns...), trackID, rows); err != nil {
 		return fmt.Errorf("insert track genres: %w", err)
 	}
 	return nil
@@ -868,35 +804,14 @@ func populateAlbumLabels(tx *db.DB, album *db.Album, labels []string) error {
 	return nil
 }
 
-func populateAlbumGenres(tx *db.DB, album *db.Album, directIDs, inheritedIDs []int) error {
-	if err := tx.Where("album_id=?", album.ID).Delete(db.AlbumGenre{}).Error; err != nil {
+func populateAlbumGenres(tx *db.DB, albumID int, rows [][]any) error {
+	if err := tx.Where("album_id=?", albumID).Delete(db.AlbumGenre{}).Error; err != nil {
 		return fmt.Errorf("delete old album genre records: %w", err)
 	}
-	rows := genreRows(directIDs, inheritedIDs)
-	if err := tx.InsertBulkLeftManyRows("album_genres", []string{"album_id", "genre_id", "inherited"}, album.ID, rows); err != nil {
+	if err := tx.InsertBulkLeftManyRows("album_genres", append([]string{"album_id"}, genreColumns...), albumID, rows); err != nil {
 		return fmt.Errorf("insert album genres: %w", err)
 	}
 	return nil
-}
-
-func genreRows(directIDs, inheritedIDs []int) [][]any {
-	seen := map[int]struct{}{}
-	var rows [][]any
-	for _, id := range directIDs {
-		if _, ok := seen[id]; ok {
-			continue
-		}
-		seen[id] = struct{}{}
-		rows = append(rows, []any{id, false})
-	}
-	for _, id := range inheritedIDs {
-		if _, ok := seen[id]; ok {
-			continue
-		}
-		seen[id] = struct{}{}
-		rows = append(rows, []any{id, true})
-	}
-	return rows
 }
 
 func populateAlbumDiscTitles(tx *db.DB, album *db.Album, discTitles map[int]string) error {
@@ -1029,7 +944,8 @@ func (s *Scanner) cleanAlbumMetadata() error {
 	if err := s.db.Where("album_id IN (?)", emptyAlbumIDs).Delete(db.AlbumCredit{}).Error; err != nil {
 		return err
 	}
-	if err := s.db.Where("album_id IN (?)", emptyAlbumIDs).Delete(db.AlbumGenre{}).Error; err != nil {
+	// the manual ones are for when there are files in the folder again
+	if err := s.db.Where("album_id IN (?) AND NOT manual", emptyAlbumIDs).Delete(db.AlbumGenre{}).Error; err != nil {
 		return err
 	}
 	if err := s.db.Where("album_id IN (?)", emptyAlbumIDs).Delete(db.AlbumDiscTitle{}).Error; err != nil {
@@ -1154,7 +1070,7 @@ func (s *Scanner) cleanGenres(st *State) error {
 		Joins("JOIN albums ON albums.id=album_genres.album_id").
 		Joins("LEFT JOIN tracks ON tracks.album_id=albums.id").
 		Group("album_genres.genre_id").
-		Having("count(tracks.id)=0").
+		Having("count(tracks.id)=0 AND NOT max(album_genres.manual)").
 		SubQuery()
 	q = s.db.
 		Where("genres.id IN ?", subAlbumGenresNoTracks).

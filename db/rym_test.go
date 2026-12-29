@@ -20,6 +20,29 @@ func TestGetRYMList(t *testing.T) {
 	require.Len(t, genres, 2922)
 	require.Equal(t, &RYMEntry{ID: 5, Name: "Rock", Parents: []int{}}, genres[0])
 	require.Contains(t, genres, &RYMEntry{ID: 380, Name: "J-Pop", Parents: []int{36, 60756}})
+
+	descriptors, err := testDB.GetRYMList(RYMDescriptors)
+	require.NoError(t, err)
+	require.Len(t, descriptors, 516)
+}
+
+func TestSetAlbumDescriptors(t *testing.T) {
+	t.Parallel()
+
+	testDB, err := NewMock(deps.DBDriverOptions())
+	require.NoError(t, err)
+	album := Album{RootDir: "/", RightPath: "a"}
+	require.NoError(t, testDB.Create(&album).Error)
+	list, err := testDB.GetRYMList(RYMDescriptors)
+	require.NoError(t, err)
+
+	for _, want := range [][]int{{list[0].ID, list[1].ID}, {list[1].ID, list[2].ID}, nil} {
+		require.NoError(t, testDB.SetAlbumDescriptors(album.ID, want))
+		var got []int
+		require.NoError(t, testDB.Table("album_descriptors").Where("album_id=?", album.ID).Order("descriptor_id").Pluck("descriptor_id", &got).Error)
+		require.Equal(t, want, got)
+	}
+	require.Error(t, testDB.SetAlbumDescriptors(album.ID, []int{-1}))
 }
 
 func TestParseRYMList(t *testing.T) {

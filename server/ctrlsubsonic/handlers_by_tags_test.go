@@ -317,6 +317,12 @@ func TestGetAlbumAsyncLastFMGenres(t *testing.T) {
 		g, _ := parseGenres(f.query(t, f.contr.ServeGetAlbum, f.admin, url.Values{"id": {f.albumAB.SID().String()}}))
 		return g == "Euro House"
 	}, 2*time.Second, 15*time.Millisecond)
+
+	// what an admin picked counts more than what people on Last.fm say
+	require.NoError(t, f.contr.dbc.Exec(`UPDATE album_genres SET manual=1 WHERE album_id=?`, f.albumAA.ID).Error)
+	genre, genres = parseGenres(f.query(t, f.contr.ServeGetAlbum, f.admin, url.Values{"id": {f.albumAA.SID().String()}}))
+	require.Equal(t, "Rock", genre)
+	require.Equal(t, []string{"Rock", "Pop"}, genres)
 }
 
 func TestMergeAlbumGenres(t *testing.T) {

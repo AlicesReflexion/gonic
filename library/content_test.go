@@ -175,6 +175,13 @@ func TestFile(t *testing.T) {
 		"id": trackID, "starred": ms, "rating": 0.0, "playCount": 2.0, "playDuration": 200.0, "played": ms,
 	}, c.tables["userSongs"][trackID])
 	require.Len(t, c.tables["genres"], 1)
+
+	// what an admin picked comes first, and hides what people on Last.fm say
+	f.exec(`INSERT INTO genres (name) VALUES ('picked')`)
+	f.exec(`INSERT INTO album_genres (album_id, genre_id, manual) SELECT ?, id, name='picked' FROM genres`, album)
+	c.requireUpToDate()
+	require.Equal(t, []any{"picked", "genre"}, c.tables["albums"][albumID]["genres"])
+	require.Nil(t, c.tables["albums"][albumID]["lastFmGenres"])
 }
 
 func TestChanges(t *testing.T) {
