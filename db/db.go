@@ -536,7 +536,11 @@ type TrackGenre struct {
 	GenreID   int  `gorm:"not null; unique_index:idx_track_id_genre_id" sql:"default: null; type:int REFERENCES genres(id) ON DELETE CASCADE"`
 	Inherited bool `gorm:"not null; default:false"`
 	Manual    bool `gorm:"not null; default:false"` // picked for the album by an admin
+	Tagged    bool `gorm:"not null; default:false"` // only for manual ones: the tags have it too
 }
+
+// GenreFromTags is the condition for rows of album_genres and track_genres that are from the tags of files
+const GenreFromTags = "NOT inherited AND (NOT manual OR tagged)"
 
 type TrackISRC struct {
 	ISRC    string `gorm:"not null; unique_index:idx_isrc_track" sql:"default: null;"`
@@ -553,6 +557,7 @@ type AlbumGenre struct {
 	GenreID   int  `gorm:"not null; unique_index:idx_album_id_genre_id" sql:"default: null; type:int REFERENCES genres(id) ON DELETE CASCADE"`
 	Inherited bool `gorm:"not null; default:false"` // only there because of others, so never manual
 	Manual    bool `gorm:"not null; default:false"` // picked by an admin, so scans must keep it
+	Tagged    bool `gorm:"not null; default:false"` // only for manual ones: the tags have it too, so it stays if it isn't picked anymore
 }
 
 type AlbumDiscTitle struct {

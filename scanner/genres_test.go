@@ -81,6 +81,19 @@ func TestManualGenres(t *testing.T) {
 	setManual(freeJazz, krautrock)
 	requireGenres("Free Jazz!;Krautrock!;Rock;Avant-Garde Jazz*;Jazz*", nil)
 
+	// and it stays when it isn't picked anymore
+	setManual(krautrock)
+	requireGenres("Krautrock!;Free Jazz;Rock;Avant-Garde Jazz*;Jazz*", map[string]string{
+		"track-0.flac": "Krautrock!;Free Jazz;Rock;Avant-Garde Jazz*;Jazz*",
+		"track-1.flac": "Krautrock!;something else",
+	})
+	m.FullScanAndClean()
+	setManual(freeJazz, krautrock)
+	m.FullScanAndClean()
+	setManual(krautrock)
+	requireGenres("Krautrock!;Free Jazz;Rock;Avant-Garde Jazz*;Jazz*", map[string]string{"track-1.flac": "Krautrock!;something else"})
+	setManual(freeJazz, krautrock)
+
 	// the album comes back in the same folder
 	m.RemoveAll("artist-0/album-0")
 	require.NoError(t, os.MkdirAll(filepath.Join(m.TmpDir(), "artist-0/album-0"), os.ModePerm))

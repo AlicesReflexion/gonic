@@ -27,15 +27,14 @@ func (s *Scanner) SetManualGenres(tx *db.DB, albumID int, rymIDs []int) error {
 		TrackID int
 		Name    string
 	}
-	const isTagged = "NOT inherited AND NOT manual"
 	var albumTags []tagged
 	if err := tx.Table("album_genres").Select("genres.name").Joins("JOIN genres ON genres.id=genre_id").
-		Where("album_id=?", albumID).Where(isTagged).Order("genres.id").Scan(&albumTags).Error; err != nil {
+		Where("album_id=?", albumID).Where(db.GenreFromTags).Order("genres.id").Scan(&albumTags).Error; err != nil {
 		return fmt.Errorf("find genres of album: %w", err)
 	}
 	var trackTags []tagged
 	if err := tx.Table("tracks").Select("tracks.id AS track_id, coalesce(genres.name, '') AS name").
-		Joins("LEFT JOIN track_genres ON track_genres.track_id=tracks.id AND "+isTagged).
+		Joins("LEFT JOIN track_genres ON track_genres.track_id=tracks.id AND "+db.GenreFromTags).
 		Joins("LEFT JOIN genres ON genres.id=genre_id").
 		Where("album_id=?", albumID).Order("tracks.id, genres.id").Scan(&trackTags).Error; err != nil {
 		return fmt.Errorf("find genres of songs: %w", err)
@@ -82,7 +81,7 @@ func manualGenres(tx *db.DB, albumID int) ([]string, error) {
 }
 
 //nolint:gochecknoglobals
-var genreColumns = []string{"genre_id", "inherited", "manual"}
+var genreColumns = []string{"genre_id", "inherited", "manual", "tagged"}
 
 // genreRows returns what an album or a track gets in genreColumns
 func (s *Scanner) genreRows(tx *db.DB, manual, tagged []string) ([][]any, error) {
@@ -91,23 +90,36 @@ func (s *Scanner) genreRows(tx *db.DB, manual, tagged []string) ([][]any, error)
 		return nil, fmt.Errorf("get inherited genres: %w", err)
 	}
 
+	manualIDs, err := populateGenres(tx, names[:len(manual)])
+	if err != nil {
+		return nil, err
+	}
+	taggedIDs, err := populateGenres(tx, names[len(manual):])
+	if err != nil {
+		return nil, err
+	}
+	inheritedIDs, err := populateGenres(tx, inherited)
+	if err != nil {
+		return nil, err
+	}
+
 	var rows [][]any
 	seen := map[int]struct{}{}
-	for _, group := range []struct {
-		names               []string
-		isInherited, manual bool
-	}{{names[:len(manual)], false, true}, {names[len(manual):], false, false}, {inherited, true, false}} {
-		ids, err := populateGenres(tx, group.names)
-		if err != nil {
-			return nil, err
+	add := func(id int, isInherited, isManual, isTagged bool) {
+		if _, ok := seen[id]; ok {
+			return
 		}
-		for _, id := range ids {
-			if _, ok := seen[id]; ok {
-				continue
-			}
-			seen[id] = struct{}{}
-			rows = append(rows, []any{id, group.isInherited, group.manual})
-		}
+		seen[id] = struct{}{}
+		rows = append(rows, []any{id, isInherited, isManual, isTagged})
+	}
+	for _, id := range manualIDs {
+		add(id, false, true, slices.Contains(taggedIDs, id))
+	}
+	for _, id := range taggedIDs {
+		add(id, false, false, false)
+	}
+	for _, id := range inheritedIDs {
+		add(id, true, false, false)
 	}
 	return rows, nil
 }

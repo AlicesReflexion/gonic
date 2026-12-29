@@ -56,7 +56,7 @@ func (c *Controller) ServeEditGenres(r *http.Request) *Response {
 	genres.Artist, genres.Album = genres.Selected.artist, genres.Selected.album
 	albumID := genres.Selected.ID.Value
 	if err := c.dbc.Table("genres").Joins("JOIN album_genres ON genre_id=genres.id").
-		Where("album_id=? AND NOT inherited AND NOT manual", albumID).
+		Where("album_id=?", albumID).Where(db.GenreFromTags).
 		Order("genres.id").Pluck("name", &genres.Tagged).Error; err != nil {
 		return &Response{code: http.StatusInternalServerError, err: fmt.Sprintf("error getting genres of the files: %v", err)}
 	}
