@@ -544,9 +544,9 @@ func (c *Controller) ServeGetSongsByGenre(r *http.Request) *spec.Response {
 		Joins("JOIN albums ON tracks.album_id=albums.id").
 		Joins("JOIN track_genres ON track_genres.track_id=tracks.id").
 		Joins("JOIN genres ON track_genres.genre_id=genres.id AND genres.name=?", genre).
+		Order("track_genres.rowid"). // the order of the index, so that this doesn't sort all songs of "Rock" for a page
 		Offset(params.GetOrInt("offset", 0)).
-		Limit(params.GetOrInt("count", 10)).
-		Group("tracks.id")
+		Limit(params.GetOrInt("count", 10))
 	if err := q.Find(&tracks).Error; err != nil {
 		return spec.NewError(0, "error finding tracks: %v", err)
 	}
