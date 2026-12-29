@@ -242,6 +242,12 @@ func TestDescriptionsOnlyForAdmin(t *testing.T) {
 	require.NotContains(t, body, "<script>alert")
 	require.Equal(t, 2, strings.Count(body, "&lt;script&gt;alert(1)")) // the search field, and the message that there is none
 
+	// neither must a name that a user chose
+	require.NoError(t, dbc.Model(&user).Update("name", "<script>alert(1)</script>").Error)
+	body = request(admin, http.MethodGet, "/change_password?user="+url.QueryEscape(user.Name), "").Body.String()
+	require.NotContains(t, body, "<script>alert")
+	require.Contains(t, body, "&lt;script&gt;alert(1)")
+
 	request(admin, http.MethodPost, save, "text=mine")
 	var info db.ArtistInfo
 	require.NoError(t, dbc.First(&info).Error)
