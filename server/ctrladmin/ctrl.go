@@ -121,6 +121,8 @@ func New(dbc *db.DB, userCache *db.UserCache, sessDB *gormstore.Store, scanner *
 	c.Handle("POST /start_song_relations_do", adminChain(resp(c.ServeStartSongRelationsDo)))
 	c.Handle("GET /edit_description", adminChain(resp(c.ServeEditDescription)))
 	c.Handle("POST /edit_description_do", adminChain(resp(c.ServeEditDescriptionDo)))
+	c.Handle("GET /edit_genres", adminChain(resp(c.ServeEditGenres)))
+	c.Handle("POST /edit_genres_do", adminChain(resp(c.ServeEditGenresDo)))
 	c.Handle("POST /start_scan_inc_do", adminChain(resp(c.ServeStartScanIncDo)))
 	c.Handle("POST /start_scan_full_do", adminChain(resp(c.ServeStartScanFullDo)))
 	c.Handle("POST /add_podcast_do", adminChain(resp(c.ServePodcastAddDo)))
@@ -331,6 +333,9 @@ type templateData struct {
 
 	// descriptions
 	Description descriptionData
+
+	// genres and descriptors
+	Genres genresData
 }
 
 func funcMap() template.FuncMap {

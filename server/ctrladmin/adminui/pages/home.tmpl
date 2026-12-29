@@ -225,6 +225,16 @@
 
 {{ if .User.IsAdmin }}
 {{ component "block" (props .
+    "Icon" "list"
+    "Name" "genres and descriptors"
+    "Desc" "pick them for an album, from the lists of rateyourmusic.com"
+) }}
+    {{ component "genres_search" . }}{{ end }}
+{{ end }}
+{{ end }}
+
+{{ if .User.IsAdmin }}
+{{ component "block" (props .
     "Icon" "rss"
     "Name" "podcasts"
     "Desc" "you can add podcasts rss feeds here"

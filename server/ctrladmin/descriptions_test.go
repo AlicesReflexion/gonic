@@ -225,10 +225,15 @@ func TestDescriptionsOnlyForAdmin(t *testing.T) {
 	require.NotContains(t, request(user, http.MethodGet, "/home", "").Body.String(), "/admin/edit_description")
 	require.Contains(t, request(admin, http.MethodGet, "/home", "").Body.String(), "/admin/edit_description")
 
+	require.NotContains(t, request(user, http.MethodGet, "/home", "").Body.String(), "/admin/edit_genres")
+	require.Contains(t, request(admin, http.MethodGet, "/home", "").Body.String(), "/admin/edit_genres")
+
 	const save = "/edit_description_do?id=ar-1"
 	for _, rec := range []*httptest.ResponseRecorder{
 		request(user, http.MethodGet, "/edit_description?artist=Weezer", ""),
 		request(user, http.MethodPost, save, "text=mine"),
+		request(user, http.MethodGet, "/edit_genres?artist=Weezer&album=Pinkerton", ""),
+		request(user, http.MethodPost, "/edit_genres_do?id=al-3", "genre=58"),
 	} {
 		require.Equal(t, http.StatusSeeOther, rec.Code)
 		require.Equal(t, "/admin/login", rec.Header().Get("Location"))

@@ -28,6 +28,47 @@
     </form>
 {{ end }}
 
+{{ define "genres_search" }}
+    <form class="grid md:grid-cols-[1fr_1fr_auto] gap-2 items-center justify-items-end" action="{{ path "/admin/edit_genres" }}" method="get">
+        <input type="text" name="artist" placeholder="artist" value="{{ .Genres.Artist | html }}" required>
+        <input type="text" name="album" placeholder="album" value="{{ .Genres.Album | html }}" required>
+        <input type="submit" value="find">
+    </form>
+{{ end }}
+
+{{/* main.js fills the list, and adds and removes the picked ones. use it with "template", so that everything is escaped */}}
+{{ define "rym_picker" }}
+    <fieldset class="rym-picker text-left space-y-2" data-field="{{ .Field }}">
+        <legend class="text-gray-900 font-bold">{{ .Title }}</legend>
+        <div class="rym-picked flex flex-wrap gap-2">
+            {{ range $entry := .Picked }}
+                {{ template "rym_picked" (props $ "Field" $.Field "ID" $entry.ID "Name" $entry.Name) }}
+            {{ end }}
+        </div>
+        <input class="rym-search" type="text" placeholder="search {{ .Title }}" aria-label="search {{ .Title }}" autocomplete="off">
+        <ul class="rym-list max-h-80 overflow-y-auto p-2 bg-white outline outline-1 outline-gray-400/50"></ul>
+        <template class="rym-picked-template">{{ template "rym_picked" (props . "Field" .Field "ID" "" "Name" "") }}</template>
+        <template class="rym-row-template">
+            <li>
+                <div class="flex">
+                    <button class="rym-expand w-6 shrink-0 text-xl leading-4 text-gray-500 cursor-pointer aria-expanded:rotate-90" type="button" aria-expanded="false">&rsaquo;</button>
+                    <button class="rym-pick grow py-1.5 text-left cursor-pointer hover:underline aria-pressed:font-bold aria-pressed:text-green-500" type="button"></button>
+                </div>
+            </li>
+        </template>
+        <template class="rym-parents-template"><div class="pl-6 pb-1.5 text-gray-500"></div></template>
+        <template class="rym-children-template"><ul class="pl-6"></ul></template>
+        <script type="application/json">{{ .List }}</script>
+    </fieldset>
+{{ end }}
+
+{{ define "rym_picked" }}
+    <button class="px-2 py-1.5 bg-white text-left outline outline-1 outline-gray-400/50 cursor-pointer" type="button" title="remove" data-id="{{ .Props.ID }}">
+        <span>{{ .Props.Name }}</span> <span class="text-gray-500">&times;</span>
+        <input type="hidden" name="{{ .Props.Field }}" value="{{ .Props.ID }}">
+    </button>
+{{ end }}
+
 {{ define "song_relations" }}
     {{ range $source := .SongRelations.Sources }}
         <div class="pt-3">

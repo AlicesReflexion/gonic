@@ -1,0 +1,43 @@
+{{ component "layout" . }}
+{{ component "layout_user" . }}
+
+{{ component "block" (props .
+    "Icon" "list"
+    "Name" "genres and descriptors"
+    "Desc" "pick them for an album, from the lists of rateyourmusic.com"
+) }}
+    {{ component "genres_search" . }}{{ end }}
+
+    {{ if .Genres.Matches }}
+        <div class="text-left pt-3">
+            <div class="text-gray-900 font-bold">there are several, which one?</div>
+        </div>
+        {{ range $match := .Genres.Matches }}
+            <div class="text-left">
+                <a href="{{ printf "/admin/edit_genres?id=%s" $match.ID | path }}">{{ $match.Name }}</a>
+                <span class="text-gray-500">{{ $match.Detail }}</span>
+            </div>
+        {{ end }}
+    {{ end }}
+
+    {{ with $match := .Genres.Selected }}
+        <form class="flex flex-col gap-4 pt-3" action="{{ printf "/admin/edit_genres_do?id=%s" $match.ID | path }}" method="post">
+            <div class="text-left">
+                <span class="text-gray-900 font-bold">{{ $match.Name }}</span>
+                <span class="text-gray-500">{{ $match.Detail }}</span>
+            </div>
+            <div class="text-left font-medium text-gray-500">
+                {{ if $.Genres.Tagged }}the files say {{ range $i, $name := $.Genres.Tagged }}{{ if $i }}; {{ end }}{{ $name }}{{ end }}. the genres you pick come before that, and{{ else }}the genres you pick{{ end }} stay when the files change. you only need the most specific ones: Free Jazz is also Avant-Garde Jazz, and Jazz
+            </div>
+            {{ range $picker := $.Genres.Pickers }}
+                {{ template "rym_picker" $picker }}
+            {{ end }}
+            <div class="ml-auto">
+                <input type="submit" value="save">
+            </div>
+        </form>
+    {{ end }}
+{{ end }}
+
+{{ end }}
+{{ end }}

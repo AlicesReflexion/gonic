@@ -21,6 +21,7 @@
 - artist similarities and biographies from the last.fm api, or biographies and album notes of your own
 - support for multi valued tags like albumartists and genres ([see more](#multi-valued-tags-v016))
 - genres are a tree, like on [rateyourmusic.com](https://rateyourmusic.com/genres/). browsing "Jazz" also finds what is tagged as "European Free Jazz", or "free jazz"
+- pick genres and descriptors for albums in the web interface, from the lists of rateyourmusic.com
 - serving supplementary album files (booklets, scans, cues, logs) via the `albumFiles` opensubsonic extension ([see more](#album-supplementary-files))
 - keeping a copy of the library in sync, with a websocket for changes, stars, ratings and plays, via the `librarySync` opensubsonic extension ([see more](library/README.md))
 - animated album covers via the proposed `animatedCoverArt` opensubsonic extension ([see more](#animated-album-covers))
