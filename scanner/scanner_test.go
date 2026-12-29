@@ -252,6 +252,40 @@ func TestUpdatedAlbumGenre(t *testing.T) {
 	assert.Equal(t, []string{"gen-a-upd", "gen-b-upd"}, genreStrings(updated))
 }
 
+func TestInheritedGenres(t *testing.T) {
+	t.Parallel()
+	m := mockfs.New(t)
+
+	m.AddItems()
+	setGenre := func(genre string) {
+		m.SetTrack("artist-0/album-0/track-0.flac", func(tags *mockfs.TagInfo) {
+			normtag.Set(tags.Tags, normtag.Genre, genre)
+		})
+		m.ScanAndClean()
+	}
+	genres := func() []string {
+		var album db.Album
+		require.NoError(t, m.DB().Preload("Genres", db.GenresInOrder("album_genres")).
+			Where("left_path=? AND right_path=?", "artist-0/", "album-0").Find(&album).Error)
+		var track db.Track
+		require.NoError(t, m.DB().Preload("Genres", db.GenresInOrder("track_genres")).
+			Where("album_id=? AND filename=?", album.ID, "track-0.flac").Find(&track).Error)
+		require.Equal(t, genreStrings(album), genreStrings(db.Album{Genres: track.Genres}))
+		return genreStrings(album)
+	}
+
+	setGenre("European Free Jazz")
+	require.Equal(t, []string{"European Free Jazz", "Free Jazz", "Avant-Garde Jazz", "Jazz"}, genres())
+
+	// what's inherited comes after what isn't, no matter which was there first
+	setGenre("something else;free jazz")
+	require.Equal(t, []string{"something else", "free jazz", "Avant-Garde Jazz", "Jazz"}, genres())
+
+	setGenre("something else")
+	require.Equal(t, []string{"something else"}, genres())
+	require.ErrorIs(t, m.DB().Where("name=?", "Jazz").Find(&db.Genre{}).Error, gorm.ErrRecordNotFound)
+}
+
 func genreStrings(album db.Album) []string {
 	var strs []string
 	for _, genre := range album.Genres {

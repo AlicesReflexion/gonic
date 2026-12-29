@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -44,7 +45,9 @@ type Scanner struct {
 	tagReader          tags.Reader
 	excludePattern     *regexp.Regexp
 	scanEmbeddedCover  bool
-	genreTree          map[string][]string
+	genreTree          map[string][]string // from a file. nil for the one of Rate Your Music
+	rymGenreTreeMu     sync.Mutex
+	rymGenreTree       *db.GenreTree // nil until it's needed
 	scanning           *int32
 }
 
@@ -457,28 +460,13 @@ func (s *Scanner) populateTrackAndArtists(tx *db.DB, st *State, first bool, albu
 		return fmt.Errorf("populate genres: %w", err)
 	}
 
-	var inheritedGenreIDs []int
-	if len(s.genreTree) > 0 {
-		direct := map[string]struct{}{}
-		for _, name := range genreNames {
-			direct[name] = struct{}{}
-		}
-		var inheritedNames []string
-		for parent, descendants := range s.genreTree {
-			if _, ok := direct[parent]; ok {
-				continue
-			}
-			for _, desc := range descendants {
-				if _, ok := direct[desc]; ok {
-					inheritedNames = append(inheritedNames, parent)
-					break
-				}
-			}
-		}
-		inheritedGenreIDs, err = populateGenres(tx, inheritedNames)
-		if err != nil {
-			return fmt.Errorf("populate inherited genres: %w", err)
-		}
+	inheritedNames, err := s.inheritedGenres(tx, genreNames)
+	if err != nil {
+		return fmt.Errorf("get inherited genres: %w", err)
+	}
+	inheritedGenreIDs, err := populateGenres(tx, inheritedNames)
+	if err != nil {
+		return fmt.Errorf("populate inherited genres: %w", err)
 	}
 
 	modTime, createTime := timeSpec.ModTime(), timeSpec.ModTime()
@@ -767,6 +755,40 @@ func populateArtist(tx *db.DB, artistName, musicBrainzID string) (*db.Artist, er
 		Attrs(db.Artist{NameUDec: nameUDec}).
 		Assign(db.Artist{MusicBrainzID: musicBrainzID}).
 		FirstOrCreate(&artist).Error
+}
+
+// inheritedGenres returns the genres that the given ones are a part of
+func (s *Scanner) inheritedGenres(tx *db.DB, names []string) ([]string, error) {
+	if len(s.genreTree) == 0 {
+		s.rymGenreTreeMu.Lock()
+		defer s.rymGenreTreeMu.Unlock()
+		if s.rymGenreTree == nil {
+			tree, err := tx.GetGenreTree()
+			if err != nil {
+				return nil, fmt.Errorf("get genre tree: %w", err)
+			}
+			s.rymGenreTree = tree
+		}
+		return s.rymGenreTree.Ancestors(names), nil
+	}
+
+	direct := map[string]struct{}{}
+	for _, name := range names {
+		direct[name] = struct{}{}
+	}
+	var inherited []string
+	for parent, descendants := range s.genreTree {
+		if _, ok := direct[parent]; ok {
+			continue
+		}
+		for _, desc := range descendants {
+			if _, ok := direct[desc]; ok {
+				inherited = append(inherited, parent)
+				break
+			}
+		}
+	}
+	return inherited, nil
 }
 
 func populateGenres(tx *db.DB, names []string) ([]int, error) {

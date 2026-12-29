@@ -117,6 +117,7 @@ func (db *DB) Migrate(ctx MigrationContext) error {
 		construct(ctx, "202612241300", migrateLibraryActions),
 		construct(ctx, "202612261200", migrateManualDescriptions),
 		construct(ctx, "202612271200", migrateSongRelations),
+		construct(ctx, "202612291200", migrateGenreTree),
 	}
 
 	return gormigrate.
@@ -1191,6 +1192,39 @@ func migrateAlbumAnimatedCover(tx *gorm.DB, _ MigrationContext) error {
 
 func migrateManualDescriptions(tx *gorm.DB, _ MigrationContext) error {
 	return tx.AutoMigrate(ArtistInfo{}, AlbumInfo{}).Error
+}
+
+// migrateGenreTree adds the genres of Rate Your Music, and gives the genres that albums and tracks have
+// from their tags the ancestors that a scan would
+func migrateGenreTree(tx *gorm.DB, _ MigrationContext) error {
+	return tx.Transaction(func(tx *gorm.DB) error {
+		if err := createRYMList(tx, RYMGenres); err != nil {
+			return fmt.Errorf("create genres: %w", err)
+		}
+		tree, err := (&DB{DB: tx}).GetGenreTree()
+		if err != nil {
+			return fmt.Errorf("get genre tree: %w", err)
+		}
+		var genres []*Genre
+		if err := tx.Find(&genres).Error; err != nil {
+			return fmt.Errorf("find genres: %w", err)
+		}
+		for _, genre := range genres {
+			for _, name := range tree.Ancestors([]string{genre.Name}) {
+				var ancestor Genre
+				if err := tx.FirstOrCreate(&ancestor, Genre{Name: name}).Error; err != nil {
+					return fmt.Errorf("find or create genre: %w", err)
+				}
+				for table, column := range map[string]string{"album_genres": "album_id", "track_genres": "track_id"} {
+					if err := tx.Exec(fmt.Sprintf(`INSERT OR IGNORE INTO %[1]s (%[2]s, genre_id, inherited)
+						SELECT %[2]s, ?, 1 FROM %[1]s WHERE genre_id=? AND NOT inherited`, table, column), ancestor.ID, genre.ID).Error; err != nil {
+						return fmt.Errorf("insert %s: %w", table, err)
+					}
+				}
+			}
+		}
+		return nil
+	})
 }
 
 func migrateAddListSortIndexes(tx *gorm.DB, _ MigrationContext) error {

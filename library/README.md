@@ -47,7 +47,7 @@ All folders with songs in them.
 | `artists`          | artist ref[]         | can be empty, `getAlbumList2` leaves these albums out                                       |
 | `created`          | time                 |                                                                                             |
 | `year`             | number or null       |                                                                                             |
-| `genres`           | string[]             |                                                                                             |
+| `genres`           | string[]             | with everything they are a part of after them: "Free Jazz", "Avant-Garde Jazz", "Jazz"      |
 | `lastFmGenres`     | string[] or null     | `getAlbum` has these first, then those of `genres` that aren't among them, ignoring case    |
 | `songCount`        | number               |                                                                                             |
 | `duration`         | number               |                                                                                             |
@@ -90,7 +90,7 @@ Everyone who is credited for an album or a song. `getArtists` only has those wit
 | `artists`                                          | artist ref[]           | if empty, show the first one of the album                             |
 | `contributors`                                     | [string, artist ref][] | role (`composer`, `producer`, …) and artist                           |
 | `track`, `discNumber`, `year`                      | number or null         |                                                                       |
-| `genres`                                           | string[]               |                                                                       |
+| `genres`                                           | string[]               | like those of albums                                                  |
 | `duration`                                         | number                 |                                                                       |
 | `bitRate`                                          | number                 | kbit/s                                                                |
 | `size`                                             | number                 | bytes                                                                 |

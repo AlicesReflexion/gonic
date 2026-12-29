@@ -17,7 +17,7 @@ func LoadTrackByFolder(userID int) func(*gorm.DB) *gorm.DB {
 		return q.
 			Scopes(TrackWithAverageRating, TrackWithArtistCredits, TrackWithUserData(userID)).
 			Preload("Album").
-			Preload("Genres").
+			Preload("Genres", db.GenresInOrder("track_genres")).
 			Preload("ISRCs").
 			Preload("Play", "user_id=?", userID)
 	}
@@ -31,7 +31,7 @@ func LoadAlbumByFolder(userID int) func(*gorm.DB) *gorm.DB {
 			Select([]string{"albums.*", albumChildCountColumn, albumDurationColumn, albumAverageRatingColumn}).
 			Scopes(AlbumWithUserData(userID)).
 			Preload("Parent").
-			Preload("Genres")
+			Preload("Genres", db.GenresInOrder("album_genres"))
 	}
 }
 
@@ -42,7 +42,7 @@ func LoadAlbumListByFolder(userID int) func(*gorm.DB) *gorm.DB {
 		return q.
 			Scopes(AlbumWithUserPlay(userID), AlbumWithUserData(userID)).
 			Preload("Parent").
-			Preload("Genres")
+			Preload("Genres", db.GenresInOrder("album_genres"))
 	}
 }
 

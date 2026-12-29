@@ -1,0 +1,2922 @@
+5	Rock	
+6	Jazz	
+8	Spoken Word	
+10	Comedy	
+11	Hip Hop	
+14	Conscious Hip Hop	11
+16	Hardcore Hip Hop	11
+17	Instrumental Hip Hop	11
+18	Jazz Rap	11
+20	Crunk	11
+22	Pop Rap	11
+23	Snap	11
+25	Horrorcore	16
+26	Grime	31431
+28	East Coast Hip Hop	60756
+29	West Coast Hip Hop	60756
+30	Southern Hip Hop	60756
+32	UK Hip Hop	60756
+33	Christian Hip Hop	11
+36	Pop	
+37	Turntablism	11
+39	Experimental Hip Hop	11
+47	Grunge	116
+48	Emo	5,38713
+49	Post-Hardcore	46758
+51	Merseybeat	10149,60756
+52	Art Rock	5
+55	Rock & Roll	5
+56	Post-Rock	5
+58	Krautrock	
+60	Rockabilly	55
+62	Glam Rock	5
+64	Experimental Rock	5
+65	Soft Rock	630
+66	Folk Rock	5
+67	Hard Rock	5
+68	Avant-Garde Jazz	6
+69	Bebop	6
+71	Cool Jazz	6
+75	Jazz Fusion	6
+77	Modal Jazz	6
+78	Smooth Jazz	6
+79	Pub Rock	5
+80	Surf Rock	39530
+81	Space Rock	361
+82	Electronic	
+84	Ambient	
+85	Breakbeat	31431
+86	Drum and Bass	31431
+90	IDM	82
+91	Techno	31431
+92	Speed Metal	472
+93	Trance	31431
+95	Progressive Metal	137
+97	Progressive Rock	5
+98	Shoegaze	116
+101	Math Rock	5
+103	Indie Rock	116
+106	Glitch	82,584
+108	Abstract Hip Hop	11
+109	Gangsta Rap	16
+112	Bubblegum	36
+113	G-Funk	11
+116	Alternative Rock	5
+118	Adult Contemporary	36
+119	Piano Rock	630
+121	Country Rock	5,51011
+122	Acid Rock	361
+123	Political Hip Hop	11
+125	Mod Revival	126,129,38713
+126	Mod	60756
+129	New Wave	5
+131	Blues	
+132	Delta Blues	133
+133	Country Blues	131,31697
+134	Electric Blues	131
+135	Hyphy	11
+136	Skiffle	209
+137	Metal	5
+138	Death Metal	137
+139	Doom Metal	137
+140	Thrash Metal	137
+141	Poetry	8
+142	Stand-Up Comedy	8,10
+143	Jungle	86
+144	Reggae	10229,58928
+145	Ska	58928
+146	Rocksteady	10229,58928
+147	Musical Parody	
+148	Roots Reggae	144
+150	Dub	144
+151	Pop Reggae	36,144
+156	Blues Rock	5
+157	British Blues	134
+160	Punk Rock	5,38713
+163	Acoustic Rock	5
+166	Country	51011
+168	Contemporary Country	166
+169	Honky Tonk	166
+171	Girl Group	36
+172	Bluegrass	166
+173	Progressive Bluegrass	172
+174	Alt-Country	166
+176	Traditional Doom Metal	139
+177	Funeral Doom Metal	139
+178	Jam Band	5
+179	Drone Metal	137
+180	Yacht Rock	65
+181	Comedy Rock	5,21470
+182	Jazz-Rock	5
+183	Western Classical Music	27640
+184	Romanticism	183,60756
+188	Lied	53250,55872
+189	Black Metal	137
+190	Opera	183
+192	Symphonic Black Metal	189
+199	Serialism	201
+201	Modern Classical	183
+203	Death Doom Metal	139
+205	Technical Death Metal	138
+206	Power Metal	137
+207	Christian Rock	5
+208	Nu Metal	491
+209	Contemporary Folk	26677
+211	Psychedelic Folk	209,37294
+212	Gothic Metal	137
+213	British Folk Rock	66,55883
+214	Progressive Folk	209
+216	Chamber Folk	209
+217	Avant-Folk	209
+219	Free Folk	211,217
+220	Freak Folk	211
+221	Slacker Rock	103
+223	Folk Metal	137
+227	Vocal Jazz	6
+231	Rhythm & Blues	31829
+234	Doo-Wop	231,594
+235	Soul	31829
+238	Jump Blues	131
+240	Southern Soul	235
+241	Deep Soul	235
+242	Pop Soul	36,235
+244	Contemporary R&B	31829
+245	Dark Ambient	84,38714
+246	Drone	584
+247	Smooth Soul	235
+248	Psychedelic Soul	235,37294
+249	Darkstep	86
+250	Drumfunk	86
+251	Trancestep	86
+254	Hardstep	86
+255	Funk	31829
+256	Atmospheric Drum and Bass	86
+257	Jazzstep	86
+258	Jump-Up	86
+260	Liquid Drum and Bass	86
+261	Neurofunk	86
+262	Techstep	86
+263	Acoustic Blues	131
+265	Microhouse	463
+266	Glitch Hop	82
+269	Ambient Techno	91
+270	Acid Techno	91
+271	Minimal Techno	91
+272	Hardcore [EDM]	31431
+273	Speedcore	272
+275	Terrorcore	272
+276	Gabber	272
+277	Proto-Punk	5,38713
+279	Drill and Bass	90
+280	Pop Punk	160
+283	Glam Punk	62,160
+291	Chicago Blues	134
+293	Field Recording	
+294	Work Song	10448
+301	New Orleans Rhythm & Blues	231,52218
+302	Dancehall	10229,58928
+304	Traditional Country	166,31697
+305	Outlaw Country	21632
+306	Country Gospel	304,10014
+307	Western	166
+308	Piano Blues	131
+309	Country Pop	36,166
+314	Jazz Pop	36
+315	Big Band	6
+316	Experimental Big Band	68,315
+317	Third Stream	6
+318	Blue-Eyed Soul	36,31829
+319	Electro	31431
+320	Electro-Disco	417,31431
+321	Italo-Disco	320
+322	Electroclash	31431
+325	Techno Bass	326,31431
+326	Miami Bass	11,35195
+327	Stoner Rock	67,37294
+328	Ragtime	51011
+330	Comedy Rap	11,21470
+332	Post-Punk	5,38713
+333	Hardcore Punk	160,46758
+334	Oi!	160
+335	Crust Punk	333
+336	Industrial	584,35250
+337	EBM	31431,38714
+338	Coldwave	332
+339	Martial Industrial	38714
+342	Noise	584,35250
+343	Harsh Noise	342
+344	Power Electronics	82,336,342
+345	Southern Rock	5
+347	Urban Cowboy	309
+348	Western Swing	166
+349	Bakersfield Sound	169
+350	French Pop	36
+351	Yé-yé	36
+353	Easy Listening	
+354	Yodeling	10448
+355	Lounge	353
+356	Nashville Sound	166
+357	Brill Building	36
+358	Satire	
+361	Psychedelic Rock	5,37294
+362	Psychedelic Pop	36,37294
+366	Neo-Psychedelia	37294
+371	Dream Pop	116,366
+372	Folk Pop	36,209
+376	Sunshine Pop	36
+377	Teen Pop	36
+378	Twee Pop	103,390,630
+379	Art Pop	36
+380	J-Pop	36,60756
+382	Synthpop	36,82
+383	Symphonic Prog	97
+390	Indie Pop	36
+391	Noise Pop	103
+392	Garage Punk	160,401
+393	Children's Music	
+396	Europop	36
+397	Soundtrack	
+398	Film Soundtrack	397
+401	Garage Rock	5
+402	Electropop	36,82
+403	Acid Jazz	31829
+405	Noise Rock	5
+407	Funk Rock	5
+408	Neo-Soul	235
+411	Neofolk	209
+412	Turkish Pop	36,26050
+417	Disco	35195
+418	Alternative Dance	116,35195
+419	Garage Rock Revival	103,401
+421	Eurodance	31431
+422	Roots Rock	5,51011
+423	Baroque Music	183,53511
+424	Standards	21645
+426	Novelty	
+427	Industrial Rock	5,38714
+431	Schlager	36,53511
+432	Dansbandsmusik	36,57572
+433	Melodic Death Metal	138
+434	Death 'n' Roll	138
+435	Brutal Death Metal	138
+436	Stoner Metal	137,37294
+437	Sludge Metal	137
+438	Industrial Metal	137,38714
+439	Glam Metal	67
+440	Funk Metal	407,491
+441	Groove Metal	137
+442	Crossover Thrash	140,333
+450	Progressive Pop	36
+451	Space Age Pop	353
+452	Art Punk	5,38713
+453	Television Music	397
+454	Boy Band	36
+455	Show Tunes	31012
+457	Americana	51011
+458	New Romantic	60756
+459	Dance-Pop	36,35195
+462	Detroit Techno	91
+463	House	31431
+464	Acid House	463
+465	Hard Bop	6
+467	Post-Bop	6
+468	Free Jazz	68
+470	Chamber Music	183
+471	Deep House	463
+472	Heavy Metal	137
+473	NWOBHM	60756
+475	Video Game Music	397
+476	Riot Grrrl	60756
+477	Library Music	397
+478	Slowcore	103
+480	Indietronica	82
+481	Ghettotech	31431
+482	Grindcore	137,46758
+483	New York Hardcore	60756
+484	Japanese Hardcore	60756
+485	Goregrind	482
+487	Cowpunk	5,38713
+488	Anarcho-Punk	160,60756
+491	Alternative Metal	137
+492	Speeches	8
+495	Skate Punk	160
+496	Screamo	48,49
+497	Queercore	60756
+499	Surf Punk	160,39530
+500	Noisecore	46758
+501	Deathgrind	138,482
+502	Cybergrind	482
+503	D-Beat	333
+505	Thrashcore	333
+506	Psychobilly	60,160
+510	Deathrock	160,595
+515	Viking Metal	137
+519	Hispanic American Music	32996
+520	No Wave	60756
+521	Mambo	32800
+524	Salsa	519
+525	Tejano Music	20941,58978
+526	Bossa nova	554
+527	Banda sinaloense	33966
+528	Boogaloo	519
+529	Mariachi	20941
+532	Latin Rap	11
+533	Chopped and Screwed	11
+534	Dirty South	11
+538	Hip House	463
+540	Folktronica	82
+541	Glitch Pop	480
+542	Brazilian Music	54607
+543	New Age	
+544	Axé	55605
+545	Metalcore	137,46758
+546	Baião	55605
+549	C86	103,390,629
+550	Japanese Hip Hop	60756
+552	French Hip Hop	60756
+553	Ambient House	463,56645
+554	Samba	542
+555	UK82	60756
+556	Pagode	554,58922
+558	Singer-Songwriter	
+559	Choro	58922
+560	Tropicália	602,37294,60756
+561	Forró	55605
+564	Xote	542
+565	Partido alto	554,58922
+567	Happy Hardcore	272
+570	Digital Hardcore	272,38713
+572	Afrobeat	35773
+573	Raï	56490,57903
+574	Wassoulou	35773
+575	Chicago House	463
+576	Italo House	463
+581	Hawaiian Music	21294
+582	Filmi	398,622
+583	Latin Pop	36,519
+584	Experimental	
+585	Latin Jazz	6
+586	Neo-Prog	97
+589	Ragga	302
+590	Reggaetón	519
+591	Barbershop	594,51011
+592	Hi-NRG	320
+593	Celtic Punk	160,21046,53511
+594	Vocal Group	
+595	Gothic Rock	332
+596	Holiday Music	
+597	Christmas Music	596
+598	Halloween Music	596
+601	Anatolian Rock	5,26050
+602	MPB	542
+603	Samba-canção	554
+604	Samba de breque	554,58922
+605	Samba de roda	554,47557,55605
+606	Samba-enredo	554,596,58922
+607	Samba-exaltação	554
+608	Samba-reggae	544
+609	Samba-rock	554
+611	Forró universitário	561
+612	Jovem Guarda	10149,60756
+613	Sertanejo	542
+615	Sertanejo de raiz	613,47557
+618	Sertanejo romântico	36,613
+619	Maracatu	47557,55605
+620	Greek Music	53511
+621	Indigenous American Traditional Music	10448,48035
+622	South Asian Music	54596
+623	Dixieland	6
+624	Swing	6
+625	Canterbury Scene	97,60756
+626	Britpop	116,630,60756
+627	Baroque Pop	36
+628	Chamber Pop	390
+629	Jangle Pop	116,630
+630	Pop Rock	5,36
+631	Power Pop	630
+632	Trip Hop	10013
+634	Baggy	103,366
+636	Afro-Cuban Jazz	519,585
+638	Dubstep	31431
+639	Manguebeat	5,55605,60756
+640	Fado	29108
+642	Celtic Folk Music	31289
+643	Albanian Folk Music	10392
+644	Lab Polyphony	643,21012
+645	Tosk Polyphony	643,21012
+646	Musika popullore	643,31573
+648	Powerviolence	505
+10011	Deejay	144
+10013	Downtempo	56645
+10014	Gospel	
+10015	Spiritual	31697
+10017	Rock in Opposition	60756
+10019	Zeuhl	10114
+10020	Melodic Hardcore	333
+10022	Symphonic Metal	137
+10027	Klezmer	42926
+10030	Turbo-Folk	31573
+10033	Minimalism	201
+10035	Progressive Electronic	82
+10036	Qawwali	10480,54056
+10037	Indigenous Andean Music	48035,54607
+10038	Indeterminacy	201,584
+10040	American Primitivism	209,51011
+10041	Chiptune	33179
+10042	Deathcore	545
+10045	Jùjú	35745
+10046	Chanson	53511
+10047	Cumbia	519
+10049	Vallenato	519,10164,54607
+10057	Ancient Music	32988
+10058	Medieval Classical Music	183,53511
+10061	Renaissance Music	183,53511
+10063	Classical Period	183,53511
+10071	Tango	57519
+10074	Zydeco	52218
+10077	Joik	10117
+10079	Rune Singing	50443
+10081	Acoustic Texas Blues	133,263,58978
+10084	Musique concrète	10150
+10087	Soukous	39365
+10089	Highlife	35773
+10093	Flamenco	31875
+10094	Avant-Garde Metal	137
+10111	Melodic Black Metal	189
+10114	Avant-Prog	64,97
+10116	March	
+10117	Nordic Folk Music	31289,57572
+10119	Big Beat	85
+10122	Psytrance	93
+10123	Psybient	56645
+10130	Latin Alternative	519
+10131	Berlin School	58,10035
+10136	Polka	31289
+10139	Plunderphonics	584
+10140	Nederbeat	60756
+10141	Música criolla peruana	57340
+10142	Indorock	55
+10143	Palingsound	10148
+10146	Vaudeville	31012,51011
+10148	Nederpop	36
+10149	Beat	630
+10150	Electroacoustic	82,584
+10151	Illbient	82
+10152	Breakcore	272
+10154	Calypso	10164
+10155	Cabaret	31012
+10156	Dutch Cabaret	10,31012,53511
+10159	Nyahbinghi	10229
+10160	Classical Crossover	36
+10163	A cappella	
+10164	Caribbean Music	32988
+10170	Neue Deutsche Welle	60756
+10171	Dub Poetry	141,148
+10172	Post-Grunge	116
+10175	Cantopop	21071
+10178	Old-Time	31697
+10180	Boogie Woogie	131,51011
+10184	Nu Jazz	82
+10185	Mathcore	545
+10187	CCM	60756
+10189	Skinhead Reggae	144
+10190	Lovers Rock	144
+10191	Darkwave	
+10193	Progressive House	463
+10194	Synth Punk	82,38713
+10200	Rap Rock	5
+10203	Exotica	353
+10205	Impressionism	201,60756
+10207	Rembetika	30639
+10218	Nerdcore Hip Hop	11,60756
+10222	2 Tone	129,145
+10223	Anti-Folk	209
+10225	Third Wave Ska	145
+10226	Central Asian Throat Singing	29399,53923
+10229	Jamaican Music	10164
+10231	Mbaqanga	25080
+10237	Avtorskaya pesnya	558,41464
+10239	Free Improvisation	584
+10240	French House	463
+10241	Punk Blues	5,38713
+10245	Mento	10229,31388
+10250	Byzantine Music	183,620
+10251	Laika	620,31781
+10255	Choral	183
+10257	Paisley Underground	366,629,60756
+10259	Gagaku	31594
+10261	Samba-jazz	554,585
+10264	Freakbeat	361,401,10149
+10269	Christian Liturgical Music	32988
+10272	Ambient Pop	
+10273	Electric Texas Blues	134,58978
+10275	Southern Gospel	10014,51011
+10279	Jazz-Funk	6,255
+10281	Celtic Rock	66,53511
+10282	Heavy Psych	67,361
+10283	Boogie Rock	156
+10289	Rock andaluz	5,31875
+10290	Soul Jazz	6
+10292	Go-Go	255
+10294	Flashcore	82
+10295	Suomisaundi	10122
+10296	Dark Psytrance	10122
+10297	Progressive Psytrance	10122
+10298	Goa Trance	10122
+10299	Merengue	65938
+10300	Nueva canción	558,32996,60756
+10303	Humppa	431
+10304	Bounce	11
+10305	Soca	10164
+10307	Lowercase	41518
+10315	Neoclassicism	183
+10318	New Jack Swing	244
+10321	Operetta	190,31012
+10323	Finnish Tango	10071,57572
+10324	Rock Opera	5
+10325	Ska Punk	160,10225
+10332	Russian Chanson	36,41464
+10333	Power Noise	82,342,38714
+10338	Country Soul	235
+10339	Beat Poetry	141
+10343	Jug Band	263,31697
+10344	Sevdalinka	52521
+10346	Philly Soul	235
+10349	Deutschrock	5,60756
+10356	Plainsong	10058,10269
+10359	Alpine Folk Music	31289
+10363	Educational Music	
+10366	Tech House	463
+10375	Tape Music	584
+10379	Balkan Brass Band	10392
+10389	Death Industrial	344
+10392	Balkan Folk Music	31289,31781
+10399	Gregorian Chant	10356
+10403	Norwegian Folk Music	10117
+10404	New Beat	337
+10411	Jazz manouche	6
+10412	Fairy Tale	8
+10420	Chamber Jazz	6
+10422	Finnish Folk Music	10117,50443
+10423	Swedish Folk Music	10117
+10424	Inuit Vocal Games	621,41541
+10425	Tuvan Throat Singing	10226,54389
+10436	Powwow Music	621,47551
+10437	French Folk Music	31289
+10439	Sound Collage	584
+10447	Musette	10437
+10448	Traditional Folk Music	26677,32988
+10451	Film Score	398
+10452	Spacesynth	321
+10454	Turkish Folk Music	26050,41678
+10456	Group Sounds	60756
+10459	Sephardic Music	20711
+10460	Hiplife	11,35773
+10461	Bachata	65938
+10467	Post-Minimalism	201
+10469	Cape Breton Fiddling	25170
+10471	Raga Rock	361
+10472	Hymn	
+10477	UK Garage	31431
+10478	Cajun Music	52218
+10479	Bhangra	622
+10480	Hindustani Classical Music	31384
+10481	Carnatic Music	31384
+10482	P-Funk	255
+10484	Close Harmony	304
+10485	Country Boogie	166
+10493	Eleki	80,31882
+10500	Tango nuevo	10071
+10504	Broken Beat	31431
+10505	African Music	32988
+10506	Zouk	32713
+10507	Bolero	519
+10508	Light Music	183,353
+10515	Nordic Folk Rock	66,57572
+10517	African Folk Music	10448,10505
+10518	Candombe	21396,57519
+10519	Murga	31012,32996
+10522	Slack-Key Guitar	581
+10524	Nordic Old Time Dance Music	10117
+10526	French-Canadian Folk Music	10562
+10528	Mashup	
+10530	Khayal	10480
+10531	Dhrupad	10480
+10535	Shape Note Singing	10163,10472,31697
+10539	Sound Poetry	141,584
+10556	Romanian Folk Music	31289,31870
+10557	Dimotika	30639
+10562	Canadian Folk Music	10448,51011
+20036	Skweee	31431
+20066	Swing Revival	60756
+20160	Hungarian Folk Music	31289
+20191	Chinese Opera	46918
+20419	Marrabenta	39268
+20421	Flamenco nuevo	10093
+20664	Gypsy Punk	21046
+20665	Nature Recordings	293
+20711	Jewish Music	32988
+20713	Muzika mizrahit	20711,41575
+20714	Israeli Folk Music	41678
+20720	Memphis Rap	16
+20724	Gothic Country	174
+20728	Turkish Classical Music	26050,30528
+20729	Compas	54001
+20730	Minimal Wave	82
+20733	Jingles	
+20750	Persian Classical Music	30528,33716
+20752	Arabesk	26050
+20753	Habanera	32800
+20754	Taiko	22229
+20755	Dark Cabaret	
+20756	Futurepop	337,382
+20757	Electro-Industrial	82,38714
+20796	Chimurenga	58410
+20845	Aggrotech	36104
+20856	Horror Punk	160
+20867	Keroncong	48085
+20879	Cuarteto	57334
+20889	Swamp Rock	422
+20896	Chacarera	21396,54607
+20903	Andalusian Classical Music	30786,57903
+20921	Kriyat haTorah	43013
+20922	Urtiin duu	28307
+20923	Ars antiqua	10058
+20926	Ars nova	10058,21012
+20930	Enka	31882
+20935	Ars subtilior	10058,21012
+20937	Freestyle	459,31431
+20939	Kwaito	463,32057
+20941	Mexican Music	519
+20942	Minimal Synth	20730
+20943	Atmospheric Black Metal	189
+20948	Cumbia argentina	10047,57334
+20970	Mongolian Throat Singing	10226,28307
+20971	Cumbia peruana	10047,57340
+21000	Nursery Rhymes	393
+21006	Radio Drama	8
+21012	Polyphonic Chant	32988
+21040	Cretan Folk Music	30639
+21042	Skiladika	10251,31573
+21046	Folk Punk	38713
+21047	Gnawa	10517,57903
+21060	Jumpstyle	52469
+21071	C-Pop	60756
+21072	Hardstyle	52469
+21073	Occitan Folk Music	31289
+21075	Alsatian Folk Music	10437,55872
+21076	Corsican Folk Music	10437
+21077	Spanish Folk Music	31289,31875
+21078	Canadian Maritime Folk	10562
+21079	Disco polo	459,52757
+21080	Polish Folk Music	29248,52757
+21082	Electro House	463
+21093	Lullabies	393
+21098	2-Step	10477
+21104	Salsa romántica	524
+21105	Salsa dura	524
+21106	UK Funky	31431
+21107	Bassline	463,10477
+21117	Dub Techno	271
+21151	Spectralism	201
+21161	Ambient Dub	56645
+21170	Irish Folk Music	642
+21183	Basque Folk Music	31289,58349
+21184	Galician Folk Music	21077
+21185	Scottish Folk Music	642,55883
+21187	Baila	622
+21188	Sinhalese Folk Music	31082
+21215	Bitpop	36,82
+21220	Shibuya-kei	60756
+21221	Garage House	463
+21222	Tribal House	463
+21226	Ragga Jungle	143
+21227	Neue Deutsche Härte	438,491
+21239	Samba Soul	609
+21264	Kuduro	31431,39365
+21284	Volkstümliche Musik	431,55872
+21294	Polynesian Music	26458,50665
+21309	Rumba cubana	32800
+21313	Música gaúcha	57804
+21316	Lambada	55884
+21317	Guarania	519,54607
+21335	Funk brasileiro	542
+21336	Beatdown Hardcore	46758
+21357	Tex-Mex	422,58978
+21360	Microtonal Classical	201
+21361	Traditional Cajun Music	10478,31697
+21363	Praise & Worship	10187
+21370	Gamelan	26458,27084
+21373	Rapai dabõih	43109,48085,54056
+21386	Opera seria	190,55654
+21396	Hispanic American Folk Music	519,10448
+21417	Son cubano	32800
+21453	Expressionism	201
+21454	Interview	8
+21465	Latin Rock	5,519
+21470	Musical Comedy	10
+21471	Morna	33352
+21472	Cape Jazz	6,32057
+21473	Taarab	39268
+21474	Mbalax	35816
+21498	Sketch Comedy	10
+21610	Melodic Metalcore	545
+21620	Progressive Big Band	315
+21627	Cocktail Nation	353,60756
+21632	Progressive Country	166
+21645	Traditional Pop	36
+21667	EAI	10150
+21673	Jibaro	21396,31388
+21688	Space Disco	320
+21690	Tigrinya Music	51615
+21694	Zamrock	361,39365,60756
+21695	Kalindula	39365
+21696	Jit	32057
+21700	Séga	31877
+21724	Coco	55605
+21725	Frevo	55605
+21726	Rasqueado	613,47557
+21731	Capoeira Music	47557
+21732	Chamamé	21396,54607
+21761	Marchinha	554,596,58922
+21762	DSBM	189
+21765	Brega	542
+21774	Romani Folk Music	31289
+21789	Chicago Soul	235
+21815	Zarzuela	190,31806
+21820	Visual kei	60756
+21838	Liedermacher	558,55872
+21847	Copla	21077
+21852	Slovenian Folk Music	29248
+21905	Stochastic Music	201
+21916	Virgin Islander Cariso	31388
+21921	Polish Goral Music	21080,22077
+21927	Technical Thrash Metal	140
+21930	Micromontage	82,584
+21931	Jamaican Ska	145,10229
+21936	Huayno	519,10037
+21937	Poezja śpiewana	558,52757
+21945	Onkyo	41518,60756
+21964	Slovak Folk Music	29248
+22077	Goral Music	29248
+22086	Ethereal Wave	10191
+22108	Sound Effects	
+22123	Coupé-décalé	27667,31431
+22131	Digital Cumbia	10047,31431,31566
+22132	Symphony	183
+22135	Ukrainian Folk Music	29248
+22152	Tone Poem	22197
+22160	Ranchera	20941
+22197	Orchestral Music	183
+22203	Alpenrock	66,53511
+22208	Atmospheric Sludge Metal	437,41581
+22229	Japanese Folk Music	30857,31882
+22232	Aragonese Folk Music	21077
+22233	Kizomba	39365
+22234	Sophisti-Pop	36
+22238	Prank Call	10
+22242	Shōmyō	31594,58537
+24999	Fuji	35745
+25007	Apala	10517,35745
+25016	Tsugaru shamisen	22229
+25034	Mandopop	21071
+25036	Semba	39365
+25047	Sea Shanty	294
+25079	Kwela	25080
+25080	Marabi	6,32057
+25108	Boom Bap	11
+25168	Molam	30830
+25170	Cape Breton Folk Music	642,21078
+25171	Dangdut	36,48085
+25183	Thai Classical Music	27084,53520
+25191	Breakbeat Hardcore	85,272
+25226	Joropo	21396,54607
+25271	K-Pop	36,60756
+25306	Mbube	10163,32057
+25313	Turntable Music	584
+25365	Disco Rap	11
+25371	Funaná	33352
+25382	Indigenous Australian Traditional Music	10448,50665
+25388	Indie Folk	209
+25494	Emo-Pop	48,116
+25511	Chinese Folk Music	30857,46918
+25622	Waka	35745
+25623	Shaabi	25757,57977
+25730	Schranz	55599
+25756	Modern Laika	10251,31573
+25757	Arabic Music	32988
+25846	Makina	31431
+25857	Tishoumaren	26533
+25902	Piphat	25183
+25903	Newa Music	622
+25905	Hyang-ak	10057,31619
+25910	Dance-Punk	332
+25914	Narodno zabavna glasba	10359,21852
+25972	Makossa	39365
+25996	Könsrock	160
+26018	Ripsaw	31388
+26022	Pachanga	32800
+26047	Al jeel	27921,57977
+26050	Turkish Music	41575
+26102	Neoclassical Darkwave	10191
+26166	Celtic Metal	223,53511
+26193	Latin Funk	255,519
+26214	Han Folk Music	25511
+26221	Latin Freestyle	20937
+26222	Luk thung	53520
+26246	Kwassa kwassa	10087
+26255	UK Hard House	463,52469
+26259	Rumba flamenca	10093
+26308	Ryūkōka	31882
+26328	Indian Pop	36,622
+26329	Yayue	31570
+26330	Minyue	27640,46918
+26331	Scouse House	26255
+26356	Milonga	21396,57519
+26360	Neoclassical New Age	543
+26397	Min'yō	22229
+26458	Austronesian Music	32988
+26506	Zeybek	10454
+26507	Turkish Black Sea Region Folk Music	10454
+26521	Synth Funk	255
+26533	Tuareg Music	26710
+26617	Rasin	54001
+26628	Euro-Disco	417
+26677	Folk	
+26710	Amazigh Music	39366
+26727	Latin Soul	235,519
+26732	Fidget House	21082
+26760	Coon Song	51011
+26762	Novelty Piano	328
+26763	Stride	6,328
+26766	Cakewalk	328
+26852	Klapa	39359
+26947	Thumri	10480
+26958	Italian Folk Music	31289,55654
+27030	Baltimore Club	85,463,47586
+27045	Cueca	21396,54607
+27056	Breton Folk Music	10437
+27084	Southeast Asian Classical Music	27640,30830
+27110	Celtic Electronica	82,53511
+27118	Bikutsi	39365
+27181	Gumbe	35773
+27182	Bend-skin	39365
+27183	Rap Metal	491,10200
+27185	Tembang Sunda Cianjuran	27084,53658
+27186	Kulintang	27084
+27198	Ambasse bey	10517,39365
+27200	Pinpeat	27084,54113
+27204	Jerk Rap	135
+27261	Talempong	27084,55731
+27264	Wonky Techno	91
+27312	Burmese Classical Music	27084,54269
+27313	NRG	93,52469
+27315	Kacapi suling	27084,53658
+27336	Mahori	27084
+27342	Hard Trance	93,52469
+27362	Russian Folk Music	29248,41464
+27390	Chillwave	480
+27422	Nòva cançon	558,53511
+27423	Nova cançó	558,58349
+27516	Midwest Emo	48,103
+27556	Gondang	30894,59732
+27566	Breakstep	10477
+27568	Coladeira	33352
+27570	Assiko	39365
+27576	Neo-Medieval Folk	31289
+27598	Mittelalter-Rock	66,53511
+27606	Mittelalter-Metal	223,53511
+27627	Saluang klasik	27084,55731
+27630	Gamelan degung	21370,53658
+27639	Gamelan gong kebyar	50926
+27640	Classical Music	
+27664	Dabke	57479
+27665	Tecnobrega	82,21765,55884
+27666	Tumbélé	32713
+27667	Zouglou	35773
+27668	Batuque	10517,33352
+27669	Pop Raï	36,573
+27671	Trot	47344
+27736	Chutney	55057
+27757	Sutartinės	21012,27991
+27764	English Folk Music	31289,55883
+27775	Funky House	463
+27783	Traditional Raï	573
+27810	Guaguancó	21309
+27841	Bulgarian Folk Music	10392,29248
+27865	Emocore	48,49
+27869	Tamborera	519,62168
+27887	Nu Style Gabber	276,52469
+27892	Concerto	183
+27917	Lolicore	10152
+27919	Neoclassical Metal	137
+27921	Arabic Pop	36,25757
+27972	Afro-Jazz	6,10505
+27974	Northern Soul	60756
+27991	Lithuanian Folk Music	50916
+28007	Rautalanka	80,57572
+28088	Al-Jadīd	25757
+28107	Mbenga-Mbuti Music	10517,39365
+28242	Pakacaping Music	26458
+28283	Sevillanas	31374
+28292	Ritual Ambient	245
+28294	Luk krung	53520
+28306	Korean Folk Music	30857,47344
+28307	Mongolian Music	29399,53923,54389
+28311	Maloya	31877
+28320	Seggae	144,21700
+28321	Santé engagé	31877
+28322	Afoxé	55605
+28323	Maxixe	58922
+28324	Moutya	10517,31877
+28356	Acid Trance	93
+28360	Hardcore Breaks	25191
+28381	Ngoma	10517,39268
+28397	Fado de Coimbra	640
+28439	Djanba	25382
+28465	Unyago	28381
+28466	Cuban Charanga	32800
+28467	Norteño	20941
+28505	Arabic Bellydance Music	30752
+28512	Kayōkyoku	36
+28645	Frenchcore	272,52469
+28685	Javanese Gamelan	21370,53907
+28698	Özgün Müzik	26050
+28757	Mobb Music	11
+28796	Champeta	519,10164,54607
+28803	Porro	519,10164,54607
+28851	Symphonic Rock	5
+28858	Forró eletrônico	561
+28877	Raggacore	10152
+28901	Crunkcore	11
+28981	Welsh Folk Music	642,55883
+29034	Dansktop	36,57572
+29088	Witch House	82
+29101	AOR	5
+29104	Opera buffa	190,55654
+29105	Canzone napoletana	26958
+29108	Portuguese Folk Music	31289,32475
+29166	Yass	68,60756
+29220	Ainu Music	30823,54389
+29223	Future Garage	10477
+29225	Scrumpy and Western	21470,27764
+29226	Digital Dancehall	144,302
+29239	Manele	31573,31870
+29240	Muzică lăutărească	10392,10556
+29241	Doină	10556
+29248	Slavic Folk Music	31289
+29254	Eurobeat	31431
+29319	Iraqi Maqam	30786,41575
+29365	Son jarocho	31874
+29381	Tradi-moderne congolais	39365
+29391	Djent	137
+29399	Turkic-Mongolic Music	32988
+29404	Canción melódica	36,32996
+29406	Vocal Trance	36,93
+29430	Dutch House	21082
+29558	Kazakh Music	53923
+29568	Electronicore	46758
+29588	Levenslied	431
+29631	Bocet	10556
+29632	Colinde	10556
+29656	Cumbia mexicana	10047,20941
+29660	Pagodão	544,556
+29665	Purple Sound	638
+29682	Blackgaze	20943,41581
+29683	Uplifting Trance	93
+29689	Wonky	31431
+29713	Rock urbano español	60756
+29754	Cuplé	21077,31012
+29758	Tribal Ambient	84
+29761	Electrotango	31566,57519
+29764	Dark Folk	411
+29770	Waltz	53511
+29778	Tibetan Music	53923
+29823	Nortec	31566
+29828	Space Ambient	82,84
+29835	Speed Garage	463,10477
+29836	Ghetto House	463
+29839	Juke	29836
+29845	Latin Disco	417,519
+29871	Bagad	31763
+29885	Boogie	417,31829
+29907	Tecnorumba	459,31431,31875
+29928	Novo Dub	60756
+29957	Pimba	32475
+30017	Chicano Rap	532
+30073	Minimal Drum and Bass	86
+30074	Drumstep	86,31624
+30075	Nu-Disco	417,31431
+30076	Pagan Black Metal	189
+30078	Britcore	16
+30090	Samba-choro	554,559
+30199	Zouk Love	10506
+30224	Balearic Beat	31431,56645
+30265	Cartoon Music	6
+30268	Flamenco Pop	36,31875
+30270	Trás-os-Montes Folk Music	29108
+30272	Bogino duu	28307
+30296	Sakha Traditional Music	29399,54389
+30299	Pasodoble	21077
+30300	Kyrgyz Traditional Music	29399,53923
+30303	Wong shadow	80,53520
+30314	Son huasteco	31874
+30320	Azerbaijani Music	41575
+30370	Country Yodeling	304,354
+30373	Dubstyle	21072
+30385	Freeform Hardcore	272
+30388	Chachachá	32800
+30393	Asturian Folk Music	21077
+30405	Moombahton	31431
+30426	Vietnamese Folk Music	30857,30894,47078
+30427	Uzbek Music	53923
+30428	Nueva canción española	10300,31875
+30431	Footwork	31431
+30436	Nueva canción latinoamericana	519,10300
+30446	Danish Folk Music	10117
+30447	Icelandic Folk Music	10117
+30448	Faroese Folk Music	10117
+30449	Latvian Folk Music	50916
+30460	Canarian Folk Music	21077
+30492	Chotis madrileño	21077,64722
+30497	Estonian Folk Music	50443
+30525	Piedmont Blues	133,263
+30528	Maqāmic Music	27640,32988
+30567	Batucada	554
+30623	Garifuna Music	10164,48035,62168
+30625	Tonada chilena	21396,55943
+30639	Greek Folk Music	620,10392
+30642	Dream Trance	93
+30662	Chalga	31573
+30665	Tallava	31573
+30673	Mande Music	35773
+30683	Aegean Islands Folk Music	30639
+30685	Rabiz	36,33930,41425
+30696	Armenian Folk Music	33930,41678
+30705	Cambodian Pop	36,54113
+30722	Andean New Age	543
+30724	Ionian Islands Folk Music	30639
+30735	Black Ambient	245
+30752	Arabic Folk Music	10448,25757
+30775	Truck Driving Country	169
+30786	Arabic Classical Music	25757,30528
+30811	Swamp Blues	134,52218
+30813	New Orleans Blues	60756
+30823	East Asian Music	54596
+30824	Malagasy Folk Music	10517,33355
+30825	Vanguarda paulista	60756
+30826	Guajira	32800
+30830	Southeast Asian Music	54596
+30845	Balearic Trance	93
+30855	Picopop	480,21220
+30857	East Asian Folk Music	10448,30823
+30866	Cumbia villera	20948
+30871	Progressive Trance	93
+30872	Nitzhonot	10298
+30881	Bubblegum Dance	421,459
+30883	Celtic New Age	543,53511
+30890	Euro Trance	93
+30894	Southeast Asian Folk Music	10448,30830
+30914	Ethio-Jazz	6,51615
+30944	Entechna	620,31781
+30951	Cantu a tenore	21012,55835
+30962	Music Hall	31012,55883
+30999	Revue	31012
+31012	Musical Theatre and Entertainment	
+31026	Pop Batak	36,59732
+31031	Neo Kyma	30944
+31032	Entechna laika	10251,30944
+31033	Electro Swing	31431
+31035	Hmong Folk Music	30894,35914
+31066	Trap	11
+31082	South Asian Folk Music	622,10448
+31094	Merecumbé	10047,10299
+31095	Guaracha	32800
+31097	Pasillo	519,54607
+31103	Dungeon Synth	82
+31108	Hmong Pop	36,35914
+31113	Ballroom	463,60756
+31126	Nueva trova	30436,33509
+31133	Songo	32800
+31169	Bullerengue	519,10164,54607
+31171	Cadence rampa	54001
+31194	Goombay	10164
+31197	Gamelan angklung	50926
+31200	Acidcore	272
+31204	Chilena	20941
+31206	Son calentano	31874
+31207	Descarga	32800
+31208	Biguine	32713
+31215	Shona Mbira Music	58410
+31218	Slam Death Metal	435
+31219	Cloud Rap	11
+31225	Tribal Guarachero	31431,31566
+31232	Timba	524,32800
+31234	Corrido	20941
+31236	Bomba	21396,31388
+31237	UK Bass	31431
+31238	Arabic Jazz	6,25757
+31254	Oratorio	183
+31257	Cadence lypso	32713
+31258	Plena	21396,31388
+31259	Mozambique	32800
+31279	Catalan Folk Music	31289,58349
+31289	European Folk Music	10448,53511
+31292	Euskal kantagintza berria	558,58349
+31331	Movimiento alterado	527,28467
+31332	Rara	54001
+31333	Carimbó	55884
+31351	Méringue	31388,54001
+31352	Auvergnat Folk Music	21073
+31374	Andalusian Folk Music	21077
+31384	South Asian Classical Music	622,27640
+31388	Caribbean Folk Music	10164,10448
+31391	Rumba catalana	36,31875
+31392	Ancient Greek Music	620,10057
+31414	Romanian Popcorn	459,463
+31424	Deutschpunk	160
+31431	Electronic Dance Music	82,35195
+31432	Moombahcore	31431
+31438	Euro House	463
+31439	Latin House	463
+31441	Ancient Roman Music	10057,53511
+31450	Ancient Egyptian Music	10057,57977
+31479	Papuan Folk Music	46713
+31497	Nintendocore	46758
+31551	East Asian Classical Music	27640,30823
+31564	Bongo Flava	11,39268
+31566	Latin Electronic	82,519
+31570	Chinese Classical Music	31551,46918
+31573	Balkan Pop-Folk	36,31781
+31575	Fanfare	53511
+31587	Italo Dance	421
+31588	Italo Pop	36
+31594	Japanese Classical Music	31551,31882
+31600	Futurism	201,584,60756
+31619	Korean Classical Music	31551,47344
+31624	Brostep	638
+31626	Vietnamese Court Music	27084,31551,47078
+31628	Genge	11,39268
+31629	Muziki wa dansi	39268
+31641	Nagauta	31594
+31657	Kafi	10480,54056
+31662	ECM-Style Jazz	6
+31697	American Folk Music	10448,51011
+31716	Csango Folk Music	10392
+31763	Breton Celtic Folk Music	642,27056
+31765	Full-On Psytrance	10122
+31770	Complextro	21082
+31776	Noh	31594
+31781	Balkan Music	53511
+31784	Ancient Chinese Music	10057,46918
+31785	Prehistoric Music	32988
+31786	Gagauz Folk Music	10392
+31796	Red Dirt	60756
+31802	Northumbrian Folk Music	27764
+31803	Danmono	32606
+31806	Spanish Classical Music	183,31875
+31829	R&B / Soul / Funk	
+31837	Kaseko	10164,54607
+31865	Warsaw City Folk	53208
+31866	Romanţe	21645,31781,31870
+31868	Romanian Etno Music	31870
+31870	Romanian Music	53511
+31871	Industrial Hip Hop	39,38714
+31874	Mexican Folk Music	20941,21396
+31875	Spanish Music	32996,58349
+31877	Seychelles & Mascarene Islands Music	10505
+31882	Japanese Music	30823
+31915	Shangaan Electro	31431,32057
+31922	Tajik Music	53923
+31923	Turkmen Music	53923
+31930	Uyghur Music	53923
+31935	Shashmaqam	30528,53923
+31954	Coptic Music	10269,57977
+31962	Traditional Séga	10517,21700
+31971	Afro-Funk	255,35773
+31980	Balochi Music	622,41575,53923
+31981	Bengali Folk Music	31082
+31986	Latin American Classical Music	183,519
+31990	Brazilian Classical Music	183,542
+31991	Carols	596
+31992	Czech Folk Music	29248
+31996	Moravian Folk Music	29248
+32018	Acoustic Chicago Blues	263
+32019	J-core	60756
+32021	Radio Broadcast Recordings	293
+32029	Malayali Folk Music	31082
+32051	Son istmeño	31874
+32056	Hypnagogic Pop	366
+32057	Southern African Music	10505
+32069	Tech Trance	93
+32108	Canto cardenche	10163,31874
+32111	Pashto Folk Music	31082,53923
+32135	Moda de viola	615
+32150	Khoisan Folk Music	32188
+32159	Sotho-Tswana Folk Music	32188
+32170	Nguni Folk Music	32188
+32179	Traditional Maloya	10517,28311
+32181	Salegy	33355
+32187	Zolo	5
+32188	Southern African Folk Music	10517,32057
+32195	Kabarett	10,31012,53511
+32271	Sertanejo universitário	36,613
+32272	Sahrawi Music	26710
+32296	Punta	30623
+32297	Moorish Music	39366
+32302	Bulawayo Jazz	6,32057
+32334	Harsh Noise Wall	343
+32337	Grebo	103,60756
+32338	Nouvelle chanson française	10046,60756
+32352	Muzică de mahala	31573,31870
+32354	Starogradska muzika	10392,29248
+32363	Macedonian Folk Music	10392,29248
+32364	Čalgija	32354,32363
+32375	Techno kayō	382,28512
+32404	Cyber Metal	438
+32430	British Dance Band	6,21645,55883
+32431	Flemish Folk Music	31289
+32475	Portuguese Music	58349
+32476	Qaraami	54597
+32480	Shidaiqu	46918
+32482	Denpa	380
+32535	Trap [EDM]	31431
+32537	Chanson alternative	10046
+32538	Pìobaireachd	21185,27640
+32545	Tamborito	21396,62168
+32584	Vaporwave	44068
+32606	Sōkyoku	31594
+32630	Dark Jazz	6
+32671	Khakas Traditional Music	29399,53923,54389
+32713	French Caribbean Music	10164
+32778	Bird Sounds	41444
+32800	Cuban Music	519,10164
+32803	European Free Jazz	468
+32830	Madrigal	183,21012,53511
+32833	Altai Music	29399,53923,54389
+32849	Trance Metal	137
+32855	Jazz Poetry	6,141
+32856	Whale Song	41444
+32868	Deathstep	31624
+32898	Jiangnan sizhu	25511,61919
+32918	Sufi Rock	5,622,54056
+32922	Kapuka	39268
+32948	Spaghetti Western	42898
+32988	Regional Music	
+32996	Hispanic Music	32988
+33020	16-bit	35290
+33095	Malagueña venezolana	21396,54607
+33099	Għana	31289
+33106	Heartland Rock	5
+33108	Bolero español	31875
+33111	Chillstep	638
+33122	Post-Punk Revival	103,332
+33135	Māori Music	21294
+33179	Bit Music	82
+33229	Nubian Music	39402
+33259	Danzón	32800
+33267	Conga	32800
+33293	Trova yucateca	31874
+33302	Tassu	35816
+33352	Cape Verdean Music	10505
+33355	Malagasy Music	10505,26458
+33408	Gwo ka	32713
+33412	Pops Orchestra	353
+33420	Kilapanga	10517,39365
+33431	Tizita	51615
+33434	Pop Sunda	36,53658
+33437	Comorian Music	39268
+33439	Junkanoo	10164
+33445	Changüí	32800
+33447	Filin	10507,32800
+33456	Extratone	273
+33457	Splittercore	273
+33473	Kumiuta	32606
+33474	Jiuta	31594
+33478	Heikyoku	22229,31594
+33484	Kagura	22229
+33485	Ghazal	54596
+33493	Jongo	47557,58922
+33503	Bluegrass Gospel	306,59388
+33508	Folk Baroque	209
+33509	Trova	558,32800
+33515	Deep Funk	255
+33529	Electro latino	31431,31566
+33547	Tropipop	583
+33562	Bolero son	10507,21417
+33574	Rapso	10305
+33592	Zamba	21396,54607
+33596	Ambient Trance	56645
+33606	Porn Groove	255
+33631	Industrial Techno	91,38714
+33640	Izlan	26710
+33641	Algerian Chaabi	25757,57903
+33642	Afrobeats	36
+33655	Kabye Folk Music	10517,35773
+33688	City Pop	36,60756
+33703	Ewe Music	35773
+33716	Persian Music	41575
+33776	Kirtan	31082
+33780	Persian Folk Music	33716,41678
+33827	Nasheed	43109
+33830	Dagomba Music	10517,35773
+33871	Palm Wine Music	53550
+33908	Mesopotamian Music	10057,41575
+33930	Armenian Music	41575
+33966	Bandas de viento de México	20941
+33984	Turkish Mevlevi Music	20728,43109,54056
+33986	Ottoman Military Music	26050
+34128	Kanto	26050,31012
+34144	Synthwave	82
+34158	Persian Pop	36,33716
+34175	Currulao	519,54607
+34176	Akan Music	35773
+34198	Pilón	32800
+34199	Armenian Church Music	10269,33930
+34234	Manx Folk Music	642
+34262	Township Jive	32057
+34368	Outsider House	463
+34393	Country & Irish	166,53511
+34399	Sean-nós	10163,21170
+34407	New Orleans Brass Band	52218
+34734	Gascon Folk Music	21073
+34823	Spouge	145,10154
+34902	Shetland & Orkney Folk Music	21185
+34985	Candomblé Music	47557
+35005	Amami shimauta	30857,58952
+35006	Yukar	29220
+35007	Upopo	29220
+35008	Tsonga Disco	32057
+35035	Big Room House	463
+35056	Lilat	28294
+35065	Cumbia sonidera	29656
+35068	Tragédie en musique	190,53511
+35100	War Metal	189
+35195	Dance	
+35204	Kidumbak	39268
+35234	Mapuche Folk Music	621,54607
+35235	Canto a lo poeta	21396,55943
+35242	New Complexity	201
+35250	Industrial / Noise	
+35265	Funk melody	459,21335
+35281	Rhumba	519
+35284	Tchinkoumé	10517,35312
+35290	Sequencer & Tracker	33179
+35291	Songhai Music	35773
+35297	Zinli	10517,35312
+35308	Tchink System	35312
+35312	Fon Music	35773
+35323	Flamenco Jazz	6,20421
+35331	Freetekno	91
+35357	Chanson à texte	558,10046
+35363	Jōruri	31594
+35441	Fijian Music	21294,46713
+35471	Spiritual Jazz	6
+35497	Jaipongan	53658
+35511	Horror Synth	82
+35540	Pagode romântico	556
+35601	Jersey Club	47586
+35718	Taquirari	21396,54607
+35726	Georgian Folk Music	41421
+35730	Seinn nan salm	10269,47489
+35745	Yoruba Music	35773
+35761	Cornish Folk Music	642,55883
+35768	Newfoundland Folk Music	10562
+35772	Chanson réaliste	10046
+35773	West African Music	10505
+35816	Wolof Music	35773
+35817	Saeta	31374
+35819	Santería Music	32800,35745
+35852	Dunedin Sound	103,60756
+35856	Alternative R&B	244
+35901	Australian Folk Music	10448,50665
+35914	Hill Tribe Music	30830
+35924	Onda nueva	519,54607
+35994	Duma	22135
+36002	Muliza	21396,54607
+36004	Funkot	31431
+36052	Funktronica	82
+36053	Harawi	10037
+36055	Bubblegum Bass	31431
+36104	Dark Electro	337,20757
+36162	Future Funk	463,44068
+36167	Bro-Country	168,309
+36174	Jungle Terror	31431
+36190	Field Holler	294,31697
+36214	Riddim	638
+36219	Bop	22,54887
+36233	Vaudeville Blues	131,10146
+36339	Drill	11
+36357	British Rhythm & Blues	5,231,60756
+36400	Vals criollo	10141
+36417	Samoan Music	21294
+36428	Funk ostentação	21335
+36430	Byzantine Chant	10250,10269
+36504	Uzun Hava	10454
+36552	Sonorism	201
+36614	Integral Serialism	199
+36655	Benga	39268
+36688	Maftirim	10459,41575
+36689	Rock andino	5,519,54607
+36710	Tondero	10141
+36711	Marinera	10141
+36756	Bleep Techno	91
+36825	Tumba	31388
+36831	Hill Country Blues	133
+36832	Traditional Black Gospel	65613
+36859	Appalachian Folk Music	31697
+36881	Neo-Traditionalist Country	168
+37063	Future House	463
+37157	Gqom	31431,32057
+37165	Totalism	10467
+37211	British Brass Band	55883
+37241	Aak	31619
+37242	Dang-ak	31619
+37243	Jeong-ak	31619
+37252	Tropical House	463
+37294	Psychedelia	
+37371	Hamburger Schule	60756
+37375	Kundiman	39556
+37402	Rōkyoku	22229
+37410	Nhạc vàng	47078
+37424	Peking Opera	20191
+37452	Ondō	22229
+37460	Cabo-Zouk	10506
+37474	Talking Blues	31697
+37489	Afro House	463
+37494	Vocal Surf	630,39530
+37509	Sardana	31279
+37537	Mood kayō	21645,28512
+37599	Manila Sound	60756
+37600	Duranguense	28467
+37602	Melbourne Bounce	21082
+37636	Shaoxing Opera	20191
+38011	Russian Romance	41464
+38039	Cantonese Opera	20191
+38047	Dangdut koplo	25171,53907
+38406	Kouta	22229
+38413	Opera semiseria	190,55654
+38418	Afro-Rock	5,35773
+38479	Brutal Prog	10114
+38562	Sarala gee	21188
+38606	Mahraganat	25623
+38616	Bass House	463
+38673	Sanjo	28306
+38713	Punk / Post-Punk / Hardcore	
+38714	Post-Industrial	35250
+38820	Meiji shinkyoku	31594
+38916	Cante alentejano	21012,29108
+38922	Samoyedic Folk Music	10448,54389
+38953	Repente	47808
+38965	Dutch Folk Music	31289
+39040	Visa	57572
+39045	Belarusian Folk Music	29248
+39052	Arabesque Rap	11
+39105	Pop Ghazal	36,622
+39128	Volga Tatar Folk Music	52233
+39136	Kurdish Music	41575
+39205	Country Rap	11
+39212	Fungi	31388
+39223	Ethiopian Church Music	10269,51615
+39252	Canzone d'autore	558,55654
+39261	Música de intervenção	558,32475
+39268	East African Music	10505
+39274	Balitaw	30894,39556
+39335	Zhabdro gorgom	29778
+39339	Kliningan	53658
+39341	Karakalpak Traditional Music	29399,53923
+39350	Maddahi	43109
+39359	Croatian Folk Music	10392,29248
+39365	Central African Music	10505
+39366	North African Music	10505
+39367	Sinawi	28306
+39402	Northeastern African Music	10505
+39477	Mono	54269
+39478	Stereo	630,30830
+39527	Himene tarava	21012,21294
+39530	Surf Music	5
+39537	Znamenny Chant	41463
+39541	German Folk Music	31289,55872
+39545	Syriac Chant	10269
+39556	Philippine Music	30830
+39557	Pinoy Folk Rock	66,39556
+41383	Famo	32057
+41385	Township Bubblegum	459,32057
+41387	Soul Blues	131,31829
+41388	Future Bass	31431
+41399	Cumbia pop	583,10047,57519
+41400	Kaiso	31388
+41402	Qasidah modern	48085
+41405	Emo Rap	11
+41407	Circus March	10116
+41411	Deconstructed Club	31431,38714
+41421	Caucasian Folk Music	31289,41425,41678
+41425	Caucasian Music	41575,53511
+41427	Bambuco	21396,54607
+41430	Parang	10164
+41431	Vanera	21313
+41435	Emoviolence	496
+41444	Animal Sounds	20665
+41463	East Slavic Church Music	10269,53511
+41464	Russian Music	53511
+41465	Weightless	26
+41467	Bérite Club	31431,60756
+41468	Bashkir Folk Music	29399,52233,53923
+41469	Abkhazian Folk Music	41421
+41471	Kalmyk Music	28307,53511
+41472	Buryat Music	28307
+41477	Easycore	280
+41478	UK Drill	36339
+41482	Baisha xiyue	31570,64310
+41492	Fantezi	26050
+41498	Nightcore	82
+41505	Neurohop	46546
+41514	Batida	21264
+41515	Kuda kepang	30894,53907
+41517	Òrain luaidh	294,47489
+41518	Reductionism	584
+41522	Bolero Việt Nam	47078
+41523	Atlanta Bass	326
+41529	Rigsar	36,622
+41539	Chechen Folk Music	41421
+41540	Mari Folk Music	52233
+41541	Inuit Music	47551
+41551	V-Pop	60756
+41564	Phleng phuea chiwit	66,53520
+41565	Circassian Folk Music	41421
+41575	West Asian Music	54596
+41578	Black 'n' Roll	189
+41581	Post-Metal	137
+41622	Pipe Band	21185,54112
+41624	Chuvash Folk Music	52233
+41649	Ciranda	21724
+41658	Flex Dance Music	302,31431
+41660	Avar Folk Music	52780
+41666	Ossetian Folk Music	41421
+41678	West Asian Folk Music	10448,41575
+41680	Burger-Highlife	10089,60756
+42490	Singeli	31431,39268
+42497	Halftime	86
+42502	Lo-Fi Hip Hop	11
+42505	Urumi melam	46555
+42508	Tecnobanda	527
+42511	Indigenous Taiwanese Music	26458,30857
+42518	Trap Metal	16,31066
+42519	Jook	11
+42522	Hi-Tech Psytrance	10296
+42528	Naturjodel	354,10359
+42535	Punjabi Folk Music	31082
+42536	Vietnamese Opera	31626
+42546	Bouyon	32713
+42551	Vaportrap	44068
+42561	Dancefloor Drum and Bass	86
+42565	Kecak	55080
+42580	Cải lương	47078
+42582	Garba	622
+42588	Gamelan semar pegulingan	50926
+42595	Funk proibidão	57803
+42596	Dembow	65938
+42603	Sound Art	584
+42605	Tarraxinha	22233
+42606	Kef Music	30696
+42607	Darksynth	34144
+42615	Tread	31066
+42616	Melodic Dubstep	638
+42638	Malay Folk Music	30894,55079
+42640	Takamba	26533
+42641	FM Synthesis	33179
+42642	Gorenoise	342,485
+42643	Dongjing	31570,64310
+42645	Gamelan gong gede	50926
+42648	Dennery Segment	10305,32713
+42668	Campus Folk	209,46918,60756
+42677	Hardbass	26331
+42678	Malay Classical Music	27084,55079
+42687	Alevi Folk Music	41678
+42691	Assyrian Folk Music	41678
+42697	Gujarati Folk Music	31082
+42720	Micronesian Music	50665
+42730	Bouncy Techno	567
+42735	Gamelan beleganjur	50926
+42737	Fula Music	35773
+42743	Sufiana kalam	622,30528,53923,54056
+42745	Odissi Classical Music	31384
+42751	Motown Sound	242
+42761	Igbo Music	35773
+42764	Gamelan jegog	50926
+42780	Rajasthani Folk Music	31082
+42783	Brega funk	21335,21765,55605
+42805	Soviet Estrada	36
+42806	Mallsoft	32584
+42807	Gamelan gender wayang	50926
+42812	Bhojpuri Folk Music	31082
+42833	Sungura	32057
+42853	Lectures	8
+42856	Gamelan selonding	50926
+42876	Chamarrita rioplatense	21396,57519
+42879	Assamese Folk Music	31082
+42881	Bandari	33716
+42897	Gamelan sekaten	28685
+42898	Cinematic Classical	183
+42908	Odia Folk Music	31082
+42926	Ashkenazi Music	20711,53511
+42952	Kawaii Future Bass	41388
+42963	Chicago Hard House	463
+42966	Telugu Folk Music	31082
+42973	Walloon Folk Music	31289
+42993	Sambass	260
+42994	Funknejo	21335,32271
+42997	Tsapiky	33355
+43001	Ziglibithy	53550
+43009	Gagok	37243
+43011	Afroswing	11
+43013	Jewish Liturgical Music	20711
+43026	Chamarrita açoriana	29108
+43027	Lokal musik	36,46713
+43036	Afro Trap	11
+43053	Bubbling	302,31431
+43061	Oriental Jewish Music	20711
+43069	Hausa Music	35773
+43070	Pansori	28306
+43092	Bubbling House	463
+43100	Wave	82
+43109	Islamic Religious Music & Recitation	32988
+43112	Quan họ	30426
+43137	Neoperreo	590
+43208	Balani Show	31431,35773
+43216	Mashcore	10152
+43248	Cumbia santafesina	20948
+43251	Yiddish Folksong	31289,42926
+43297	Amapiano	463,32057
+43323	Nigun	55977
+43326	Arrocha	21765,55605
+43327	Conducted Improvisation	584
+43367	Saya	21396,54607
+43368	Nu Skool Breaks	85
+43410	Industrial Hardcore	272,38714
+43432	Slam Poetry	141
+43444	Rizitika	21040
+43484	Manyao	31431
+43496	Rasteirinha	21335
+43501	Zoblazo	34176
+43505	Azmari	51615
+43534	Twerk	32535
+43543	Carnavalito	21936
+43554	Bolero-Beat	29404
+43556	Khmer Folk Music	30894,54113
+43568	Hard Drum	31431
+43571	Honkyoku	31594
+43573	US Power Metal	472
+43578	Progressive Breaks	85
+43592	Southern Metal	137
+43615	Bamar Folk Music	30894,54269
+43639	Sierreño	28467
+43651	Bedroom Pop	390
+43666	Samba de terreiro	554,58922
+43681	Power Soca	10305
+43687	Medieval Lyric Poetry	10058
+43688	Thai Folk Music	30894,53520
+43703	Timbila	39268
+43708	Minatory	32868
+43720	Rare Phonk	17,31066
+43736	Doomcore	272
+43746	Trallalero	21012,26958
+43748	Lao Folk Music	30894
+43762	Khrueang sai	25183
+43776	UK Hardcore	567,52469
+43799	Maloya élektrik	28311
+43831	Liscio	26958
+43833	Crossbreed	249,272
+43835	Irish Showband	36,53511
+43836	Zohioliin duu	28307
+43857	Philly Club	47586
+43863	Lento violento	52469
+43872	Ancient Levitical Music	10057,43013
+43878	Stornello	26958
+43949	Chazzanut	43013
+43955	Tarantella	26958
+43975	Tumba francesa	32800
+43987	Cumbia norteña mexicana	28467
+43999	Midtempo Bass	31431
+44023	Pizzica	43955
+44044	Future Bounce	37063
+44051	Yaraví	21396,54607
+44065	Hands Up	30890
+44068	Vapor	82
+46499	Folkhop	10479
+46504	Tammurriata	43955
+46532	Vikingarock	160
+46546	Glitch Hop [EDM]	31431
+46555	Tamil Folk Music	31082
+46575	Hardvapour	31431,44068
+46582	Canzone neomelodica	31588
+46591	Broken Transmission	32584
+46611	Darkside	25191
+46623	Aita	30752,56490,57903
+46661	Hardgroove Techno	91
+46664	Donosti Sound	60756
+46675	Gaita zuliana	519,10164,54607
+46680	Musique concrète instrumentale	201,584
+46698	Funk mandelão	21335,31431
+46713	Melanesian Music	50665
+46716	Moroccan Chaabi	57903
+46721	Cilokaq	20867
+46724	Budots	31431
+46754	HexD	82
+46758	Hardcore [Punk]	5,38713
+46811	Chipmunk Soul	11
+46815	Euphoric Hardstyle	21072
+46816	Plugg	31066
+46843	Hyperpop	36,82
+46844	New Music	36,60756
+46847	Dreampunk	44068
+46850	Nerdcore Techno	31431,60756
+46851	Algorave	82
+46876	Utopian Virtual	44068
+46878	Pon-chak disco	382,27671
+46905	Countrypolitan	309,356
+46912	Uptempo Hardcore	272
+46918	Chinese Music	30823
+46939	Idol kayō	28512
+46941	Aboio	294,47557,55605
+46955	Vinahouse	463
+46964	Malhun	57903
+46967	Neo-Pagan Folk	31289
+46995	Funk 150 bpm	21335
+47001	Doskpop	10452,58813
+47005	Aboio cantado	46941
+47046	Kabyle Music	26710
+47070	Mid-School Hip Hop	16
+47077	Epic Collage	82,10439
+47078	Vietnamese Music	30823,30830
+47102	Rawstyle	21072
+47113	Sass	46758
+47114	New Age Kirtan	543
+47118	Break-In	10
+47122	Serbian Folk Music	10392,29248
+47123	Cubaton	590,32800
+47124	Breakbeat Kota	85,36004
+47128	Festival Progressive House	463
+47132	Tonada potosina	621,10037
+47160	Candombe beat	5,57519
+47225	Kleinkunst	558,53511
+47249	Luri Folk Music	41678
+47275	Brazilian Bass	463
+47302	Hardwave	31431,43100
+47311	Kurpian Folk Music	21080
+47328	ASMR	
+47340	Carranga	21396,54607
+47344	Korean Music	30823
+47345	Epic Music	42898
+47346	Britfunk	255
+47355	Futuristic Swag	22,31066
+47366	Slap House	37063,47275
+47409	Jungle Dutch	47124
+47429	White Voice	31289
+47479	Rom kbach	30705
+47489	Òrain Ghàidhlig	21185
+47495	Piseiro	28858
+47496	Ratchet	11
+47525	New Rave	103,418
+47544	Sambalanço	554
+47546	Burning Spirits	333
+47547	Epic Doom Metal	176
+47549	Detroit Sound	11
+47551	Indigenous North American Music	48035,51011
+47557	Brazilian Folk Music	542,10448
+47561	Fon leb	25183,43688
+47586	East Coast Club	31431
+47615	Montenegrin Folk Music	10392,29248
+47778	Valsa brasileira	29770,31990
+47808	Cantoria	47557,55605
+47848	Ring Shout	31697
+47886	Seto leelo	10079,21012,30497
+47937	Hard Trap	32535
+47939	Cumbia turra	20948
+47953	OPM	36,39556,60756
+48000	Sacred Steel	65613
+48002	Benna	31388
+48004	Digicore	11
+48005	Inkiranya	27640,39268
+48025	Karelian Folk Music	50443
+48035	Indigenous American Music	32988
+48085	Indonesian Music	30830
+48096	G-House	463
+48101	Hambo	10423,50678
+48109	Shimokita-kei	116,60756
+48114	Korean Ballad	36
+48138	Mulatós	36,53511
+48154	Jamgrass	173,178
+50435	Sawt	30786,57884
+50443	Balto-Finnic Folk Music	31289
+50564	Payada	10448,54607
+50620	Semi-Trot	25271,27671
+50665	Oceanian Music	32988
+50666	Colour Bass	31624
+50678	Polska	10524
+50688	Alt-Pop	36
+50708	Livonian Folk Music	50443
+50747	Modern Creative	584
+50829	Ambrosian Chant	10356
+50837	Murga uruguaya	10519,57519
+50842	Conjunto andino	519,54607
+50916	Baltic Folk Music	31289
+50926	Balinese Gamelan	21370,55080
+50948	Kaneka	46713
+51008	Corrido tumbado	43639
+51011	Northern American Music	32988
+51012	Big Room Trance	93
+51022	Brega calypso	36,21765,55884
+51032	Skullstep	249
+51189	Azerbaijani Mugham	30320,30528
+51220	Embolada	21724
+51230	Burushaski Folk Music	31082,53923
+51247	Gambang kromong	48085
+51271	Istrian Folk Music	31289
+51422	Space Rock Revival	81,366
+51440	Drumless	11
+51456	Hazara Folk Music	10448,53923
+51480	Csárdás	20160
+51503	Dungeon Sound	638
+51526	Tropical Rock	65
+51545	Fandango caiçara	47557,65115
+51546	Bolivian Huayño	21936
+51548	Piyyut	43013
+51594	Baul gaan	31981
+51606	Scots Song	21185
+51612	Ballad Opera	190,31012,55883
+51615	Ethiopic Music	39402
+51625	Meyxana	30320,41678
+51650	Neo-Acoustic	390,629
+51651	UK Street Soul	244
+51653	Dobrado	542,10116
+51669	Ambient Noise Wall	342
+51677	Shatta	302
+51772	Opéra-comique	190,53511
+51798	Revolutionary Opera	37424
+51817	Malay Gamelan	21370,42678
+51850	Folktales	8
+51853	Jersey Sound	21221
+51895	Indie Surf	103,39530
+51923	Melodic Techno	91
+51991	Siffleur	31012
+51998	Marathi Folk Music	31082
+52008	Arrocha funk	21335
+52027	Kashubian Folk Music	21080
+52028	Congolese Rumba	39365
+52032	Ladino Folksong	10448,10459
+52033	Batidão romântico	42783
+52036	Acousmatic Music	10150
+52043	Korean Revolutionary Opera	37424,47344
+52048	Sample Drill	59060
+52078	Samba de gafieira	554,58922
+52104	Mordvin Folk Music	52233
+52114	Florida Breaks	85
+52116	Nuevo Cancionero	30436,57334
+52121	Salsa choke	524,54607
+52132	Udmurt Folk Music	52233
+52150	Jigg	11
+52180	West Coast Breaks	85
+52183	Ob-Ugric Folk Music	10448,54389
+52218	Louisiana Music	51011
+52233	Volga-Ural Folk Music	31289
+52256	Lundu	47557
+52291	Footwork Jungle	86,30431
+52308	Merenhouse	10299
+52315	Tibetan New Age	543
+52344	Rage	31066
+52381	PluggnB	46816
+52390	Carnaval cruceño	519,54607
+52402	Komi Folk Music	52233
+52407	Nouveau zydeco	10074
+52409	Arrochadeira	29660,43326
+52415	Bandinha	57804
+52435	Krakowiak	21080
+52448	Hutsul Folk Music	22135
+52469	Hard Dance	31431
+52479	Dhaanto	54597
+52492	Grand opéra	184,190,53511
+52494	Shan'ge	294,25511
+52504	RKT	590,57334
+52521	Bosnian Folk Music	10392,29248
+52526	Tahitian Music	21294
+52532	Bregadeira	43326
+52538	Zamacueca	21396,54607
+52558	Moogsploitation	82
+52561	James Bay Fiddling	621,47551
+52566	Bard Rock	5,10237
+52572	Artcore	31431
+52573	Kujawiak	21080
+52586	Chukchi Folk Music	10448,54389
+52590	Swamp Pop	231,52218
+52591	Singspiel	190,31012,53511
+52641	Molam sing	25168,53520
+52648	Blackened Crust	335
+52661	Oberek	21080
+52662	Swing musette	10447
+52665	Kadongo kamu	57873
+52679	Festival Trap	32535
+52685	Hybrid Trap	32535
+52700	Hip Hop Soul	244
+52730	Ponto de umbanda	33493
+52757	Polish Music	53511
+52780	Dagestani Folk Music	41421
+52804	Banda de pífano	47557,55605
+52819	Black Noise	189,342
+52829	Griot Music	35773
+52834	Guaracha [EDM]	21222
+52835	Heaven Trap	32535
+52836	Acid Breaks	85
+52855	LA Hard House	42963
+52864	Mazur	52757
+52866	Boduberu	31082
+52903	Winter Synth	31103
+52905	Agbekor	33703
+52909	Samba-joia	554
+52921	Comfy Synth	31103
+52950	Minstrelsy	31012,51011
+52969	Dissonant Death Metal	205
+52973	Mazurka	52757
+52974	Tolai Rock	5,46713
+52983	Peak Time Techno	91
+53054	Oriental Ballad	47344,48114
+53069	Zhongguo feng	21071,46918
+53084	Akishibu-kei	380,21220
+53091	Orchestral Song	22197,53250
+53101	Polonaise	52757
+53120	Guided Meditation	8
+53143	Native American New Age	543
+53168	Data Sonification	584
+53171	Kitchen Dance Music	31388
+53178	Stenchcore	137,335
+53189	Neocrust	335
+53190	Big Music	630
+53197	Athabaskan Fiddling	621,47551
+53208	Folklor miejski	21080
+53223	Insect Sounds	41444
+53226	Deep Tech	10366
+53250	Art Song	183
+53282	Pornogrind	485
+53292	Ca trù	47078
+53315	Nervous Music	11
+53316	Miejski folk	5,52757
+53320	Honky-Tonk Piano	328
+53331	Post-Britpop	116,630
+53333	Spy Music	6
+53339	Zeitoper	190,55872
+53341	Mutant Disco	417,60756
+53342	Bele	31388,32713
+53354	Drift Phonk	82
+53403	Street Punk	333
+53410	Arrocha sertanejo	32271
+53428	Chutney Soca	10305,27736
+53497	Ambient Americana	84,51011
+53503	Rabòday	54001
+53511	European Music	32988
+53514	Mélodie	53250,53511
+53520	Thai Music	30830
+53528	Baithak gana	54607,55057
+53533	Crime Jazz	6
+53546	French Electro	21082
+53550	Kru Music	35773
+53583	Quyi	46918
+53607	Yakousei	380
+53628	Kantan Chamorrita	42720
+53629	Aromanian Folk Music	10392
+53658	Sundanese Music	26458,48085
+53667	Elizabethan Song	10061,53250
+53676	Hardtek	272,52469
+53678	Diva House	463
+53685	Beat bruxaria	46698
+53697	Agbadza	33703
+53727	Minneapolis Sound	26521,60756
+53745	Math Pop	101,103
+53779	Future Rave	31431
+53811	Ballet	183
+53813	Hardbag	31438,53678
+53857	Pamiri Music	53923
+53867	Yu-Mex	31781
+53873	Ginan	622,43109
+53887	Rock Musical	5,31012
+53907	Javanese Music	26458,48085
+53911	Dubwise Drum and Bass	86
+53916	Rawphoric	47102
+53923	Central Asian Music	54596
+53964	Lo-Fi House	471,34368
+53986	Psycore	10296
+53987	Cantata	183
+54001	Haitian Music	32713
+54015	Campursari	53907
+54022	Motet	183
+54056	Sufi Music	32988
+54077	Sigilkore	11
+54078	Mesoamerican Music	48035
+54111	Binaural Beats	82,22108
+54112	Marching Band	
+54113	Khmer Music	30830
+54121	Kannada Folk Music	31082
+54122	Mass	10269
+54127	Opéra-ballet	190,423,53811
+54151	Haitian Vodou Drumming	31388,54001
+54200	Kalon'ny fahiny	10321,33355
+54217	Psystyle	21072
+54262	Afrikaner Folk Music	32188
+54269	Bamar Music	30830
+54281	Speed House	26255,38616
+54343	Requiem	54122
+54352	Choral Symphony	10255,22132
+54389	North Asian Music	54596
+54437	Pacific Reggae	144,50665
+54441	Pep Band	51011,54112
+54442	Trap shaabi	11,25623
+54450	Nueva canción chilena	30436,55943
+54451	Nueva cumbia chilena	10130,56530
+54458	Digital Fusion	82
+54474	Maskandi	32057
+54509	Drumline	54112
+54510	Nocturne	60382
+54539	Organic House	463
+54541	Tropicanibalismo	519,10164,60756
+54547	Fife and Drum Corps	54112
+54560	Barber Beats	44068,56645
+54596	Asian Music	32988
+54597	Somali Music	39402
+54599	Nivkh Music	54389
+54602	Modinha	47557
+54606	Swancore	49
+54607	South American Music	32988
+54613	Étude	183
+54620	Livetronica	82,178
+54625	Mincecore	333,482
+54641	Jersey Drill	36339,58063
+54646	Changa tuki	463,31566
+54667	Overture	183
+54673	Chèo	30426
+54694	Cumbia colombiana	10047,10164,54607
+54710	Beatboxing	
+54719	Indo Jazz	6,622
+54736	Fife and Drum Blues	131,31697
+54760	Future Riddim	36214
+54776	Vude	35441
+54795	Prelude	183
+54835	Romantische Oper	184,190,55872
+54881	Xinyao	209,30830,46918
+54887	Chicago Drill	31066,36339
+54933	Birmingham Sound	33631
+54938	Toccata	183
+54969	Verismo	190,53511
+54990	Crack Rock Steady	55304
+55000	Trampská hudba	53511
+55010	Isicathamiya	10163,32057
+55012	Geek Rock	116
+55057	Indo-Caribbean Music	10164
+55079	Malay Music	26458,30830
+55080	Balinese Music	26458,48085
+55108	Sonata	183
+55130	Ganga	10392,21012,29248
+55131	Mambo urbano	10299
+55165	Anglican Chant	10269,53511
+55180	Alloukou	53550
+55228	Banda Music	39365
+55304	Skacore	333,10325
+55314	Dark Plugg	46816
+55340	Monodrama	190
+55341	Orthodox Pop	36,20711
+55346	Twist	55,231
+55374	Merengue típico	10299
+55405	Afropiano	33642,43297
+55415	Adhunik geet	622
+55418	Black MIDI	55926
+55437	Fantasia	183
+55441	Belgian Techno	91,272
+55464	Nhạc đỏ	47078
+55490	Xuc	519,62168
+55506	No Melody	31066
+55507	Baroque Suite	183,53511
+55519	Tin Pan Alley	21645,51011
+55525	Tanjidor	48085
+55530	Gospel House	21221
+55533	Holy Minimalism	10033
+55570	Polka paraguaya	519,54607
+55589	Ahwash	26710
+55599	Hard Techno	91
+55601	Concerto grosso	27892
+55604	Chillsynth	27390,34144
+55605	Northeastern Brazilian Music	542
+55607	Serenade	183
+55631	Música cebolla	29404,55943
+55636	Langgam Jawa	20867,53907
+55654	Italian Music	53511
+55658	Mambo chileno	55943
+55659	Kidandali	39268
+55660	Tecnofunk	21335,27665
+55669	Slushwave	32584
+55673	Cruise	31431
+55684	Xẩm	30426
+55685	Calipso venezolano	10154,54607
+55689	Canto mozárabe	10356,31806
+55692	Izvorna bosanska muzika	21012,52521
+55700	Divertissement	183
+55731	Minangkabau Music	26458,48085
+55745	Hyper Techno	31431
+55750	Powerstomp	43776
+55787	Canto beneventano	10356,55654
+55788	Biraha	42812
+55789	Raggatek	53676
+55792	Crimean Tatar Music	53511
+55803	Zenonesque	10297
+55804	Old Roman Chant	10356,55654
+55835	Sardinian Folk Music	26958
+55848	Pop Minang	36,55731
+55854	Gogo Music	39268
+55872	German Music	53511
+55883	British Music	53511
+55884	Northern Brazilian Music	542
+55885	Bachatón	590
+55887	Asian Rock	52381
+55888	Kyivan Chant	41463
+55890	Bulería	10093
+55915	Funeral March	10116
+55919	Choral Concerto	10163,10255,41463
+55926	MIDI Music	33179
+55943	Chilean Music	519,54607
+55950	Guitarrada	21316
+55952	Shabad kirtan	10480,33776
+55953	Cantu a chiterra	55835
+55976	Neofolklore	209,57713
+55977	Hasidic Music	20711
+55978	Sinfonia concertante	22132,27892
+56006	Oromo Music	39402
+56017	Concerto for Orchestra	27892
+56041	Orkes gambus	25757,48085
+56044	Mchiriku	39268
+56070	Funk de BH	21335
+56079	Omutibo	39268
+56103	Greenlandic Music	51011,57572
+56118	Cumbiatón	590,20941
+56135	Trap latino	31066
+56136	Ketuk tilu	53658
+56170	Tearout [Brostep]	31624
+56259	Manzuma	51615,54056
+56292	Chilote Music	55943
+56313	UK Jackin'	463
+56314	Tamborzão	326,57803,58922
+56316	Género chico	21815
+56349	Psichedelia occulta italiana	60756
+56377	Trap Soul	244,31066
+56387	Ricercar	183
+56411	Dungeon Rap	20720
+56419	Jackin' House	463
+56423	Tecnomerengue	10299,54607
+56442	Zarzuela grande	21815
+56451	Jazz guachaca	55943
+56490	Bedouin Music	25757
+56497	Shitgaze	221,405
+56499	Zarzuela barroca	423,21815
+56530	Cumbia chilena	10047,55943
+56531	Ghetto Funk	46546
+56554	Concert Band	
+56595	Druze Music	57479
+56616	Kawaii Metal	137,60756
+56618	Mossi Music	35773
+56632	Chuntunqui romántico	519,54607
+56642	Zess	302
+56645	Chillout	82
+56658	Cowboy Poetry	141,51011
+56670	Battle Record	22108
+56676	Bashment Soca	10305
+56698	Paghjella	21012,21076
+56706	Fusion Gugak	47344
+56715	Alté	33642,60756
+56735	Hipco	11,35773,60756
+56799	Gengetone	31628
+56809	Ballet de cour	423,53811
+56825	Tearout	638
+56827	Celtic Chant	10356
+56831	Philippine Rondalla	30894,32996,39556
+56864	Psybreaks	85
+56884	Okinawan Music	58952
+56895	Egg Punk	160,452
+56902	Tracker Music	35290
+56906	Brukdown	10164,62168
+56911	Lowend	11
+56912	Regalia	31066
+56942	Rominimal	10366
+56944	Mega funk	21335,47275
+56960	Puxa	39365
+56985	Kalattut	56103
+57008	Stomp and Holler	372,25388
+57029	Bardcore	27576
+57031	Shaker Music	51011
+57053	Deathchant Hardcore	272
+57054	Muzika yehudit mekorit	20711
+57063	Chap Hop	330
+57099	Pungmul	28306
+57120	Seishun Punk	280
+57144	Ori deck	31431
+57158	Jazz Mugham	77,30320
+57218	Bailecito	519,54607
+57228	Neo-Grime	26,43100
+57229	Belwo	54597
+57248	Hapa haole	581,51011
+57260	Staïfi	26710
+57269	Unakesa	621,55605
+57270	Mechanical Music	
+57274	Reggae Rock	5
+57278	Vedic Chant	622,57800
+57286	Talempong goyang	55848
+57323	Vocalese	227
+57327	Henan Opera	20191
+57334	Argentine Music	519,54607
+57340	Peruvian Music	519,54607
+57344	Métis Music	47551
+57345	Gommance	302
+57346	Twa Music	39268,39365
+57354	Forest Psytrance	10122
+57363	Guggenmusik	54112,55872
+57368	Caporal	519,54607
+57404	Yoruba Folk Opera	35745
+57427	Fijiri	30752,41678,57884
+57442	Dariacore	31431,60756
+57458	Rock rural	66,542
+57464	Falak	53857
+57476	Bugle Call	
+57479	Levantine Arabic Music	25757,41575
+57481	Briddim	31624
+57505	Darkcore	272
+57519	Rioplatense Music	519,54607
+57530	Morenada	10037
+57561	Broadband Noise	22108
+57564	Toada de Boi	596,47557
+57572	Nordic Music	53511
+57595	Tân cổ giao duyên	47078
+57597	Karachay-Balkarian Music	41425
+57627	Nuer Music	39402
+57650	Doomgaze	41581
+57658	Phonk House	463,53354
+57664	Hanmai	
+57666	Vaigat	56103
+57677	Aquacrunk	29689
+57689	Yangzhou Opera	20191
+57692	Tontipop	390,60756
+57712	Eccojams	32584
+57713	Música típica chilena	55943
+57740	Jubilee	591,65415
+57747	Avanzada	519,54607
+57760	Dinka Music	39268,39402
+57781	Shilluk Music	39268,39402
+57787	Beompae	47344,58537
+57800	Mantra	
+57803	Funk carioca	21335
+57804	Southern Brazilian Music	542
+57868	New Mexico Music	519,51011
+57873	Baganda Music	39268
+57884	Khaliji Music	25757,41575
+57903	Maghrebi Music	39366
+57931	Afar Music	39402
+57956	Noisegrind	482
+57974	Forró de favela	28858
+57975	Downtempo Deathcore	10042
+57977	Egyptian Music	39366
+57978	YTPMV	60756
+57992	Kujon	21080
+57997	Comédie-ballet	423,31012,53811
+58001	Liwa	30752,57884
+58007	Pirekua	31874,54078
+58033	Mataali	43109,57873
+58055	Shilla	56490,57884
+58062	Buganda Royal Court Music	27640,57873
+58063	Jersey Club Rap	11
+58065	Kete	27640,34176
+58073	Melodic House	463
+58077	Tivaner inngernerlu	41541,56103
+58117	Ayyalah	30752,41678,56490,57884
+58147	Kréyol djaz	6,32713
+58168	Eletrofunk	463,21335
+58194	Nuban	30752,57884
+58196	Acholi Music	39268
+58197	Beja Music	39402
+58245	Udigrudi	211,55605,60756
+58250	Shehhi Music	57884
+58253	Gallican Chant	10356
+58274	Beat bolha	21335
+58278	Jerk	11
+58279	Tibetan Buddhist Chant	27640,29778,57800,58537
+58333	Koche bazari	33716
+58337	Soga Music	39268
+58348	Beat fino	21335
+58349	Iberian Music	53511
+58367	Baguala	10037
+58383	Sarum Chant	10399,55883
+58408	Guaracha santiagueña	57334
+58410	Shona Music	32057
+58412	Vapornoise	44068
+58429	Changjak gugak	47344
+58439	New Jazz	31066
+58440	Acholitronix	82,58196
+58457	Xaxado	47557,55605
+58467	Frat Rock	401
+58481	Vira	29108
+58519	Contenance angloise	10058,10061,21012,55883
+58537	Buddhist Music	54596
+58547	Parlour Music	
+58549	Twelve Muqam	30528,31930
+58554	Ashkenazi Cantorial Music	42926,43949
+58581	Kantruem	54113
+58585	Métis Fiddling	10562,57344
+58592	Fugue	183
+58640	Lauda	10472,55654
+58641	Brazilian Phonk	46698,53354
+58654	Bayawan	10448,30528,31930
+58658	Konnakol	10481
+58701	Mangambeu	39365
+58705	Tarana	10480
+58708	Ngâm thơ	47078
+58716	Mbolé	39365
+58760	Philly Club Rap	11
+58766	Nhạc tiền chiến	47078
+58807	Dhol tasha	622
+58813	Demostyle	56902
+58824	Graphical Sound	82,584
+58841	Amigacore	272,56902
+58867	Tradi-moderne ivoirien	35773
+58882	Beach Music	31829,60756
+58883	Villancico	58349
+58910	Música llanera	21396,54607
+58922	Southeastern Brazilian Music	542
+58928	Reggae / Ska / Dancehall	
+58938	Reparto	47123
+58952	Ryukyuan Music	30823
+58961	Phonk	20720
+58978	Texan Music	51011
+59023	Harana	30894,39556
+59046	Stutter House	463
+59060	New York Drill	36339
+59074	Wangga	25382
+59099	Hypertechno	31431
+59159	Chanson québécoise	10046,51011
+59179	Solonese Gamelan	28685
+59182	Dissonant Black Metal	189
+59186	Samri	56490,57884
+59209	Sexy Drill	59060
+59210	Zajal	25757
+59229	Ländler	10359,55872
+59388	Traditional Bluegrass	172,304
+59453	Welayta Music	39402
+59489	Dechovka	53511
+59515	Urban Contemporary Gospel	65613
+59576	Raqs baladi	28505,57977
+59605	Maya Music	54078
+59621	Trapfunk	21335
+59628	Uaajeerneq	41541,56103
+59643	Vals venezolano	519,29770,54607
+59656	Maloya électronique	82,28311
+59699	Klasik	10480
+59706	Gstanzl	39541
+59724	Drum and Bugle Corps	54112
+59732	Batak Music	26458,48085
+59761	Tarawangsa	30894,53658
+59764	Magyar nóta	20160
+59767	Bounce Beat	10292
+59780	Ritmada	46698
+59785	Desgarrada	29108
+59809	Steel Band	10164
+59819	Nahua Music	54078
+59954	Car Audio Bass	325
+59965	Pop Yeh-Yeh	630,55079,60756
+59966	Muzikat dika'on	20713
+59968	Noiadance	21335,29430
+60031	Capriccio	183
+60083	Festejo	10141
+60086	Canzona	183
+60087	Chöd	29778,58537
+60097	Progressive Soul	235
+60109	Sleaze Rock	439
+60153	Funk automotivo	46698
+60163	Funky Breaks	85
+60174	Mall Screamo	48,49,116
+60175	Gufeng	21071
+60199	Cumbia amazónica	20971
+60235	Dolewave	103,629,60756
+60242	Frevo de rua	21725
+60263	Frevo de bloco	21725
+60264	Impromptu	60382
+60303	Banga	54056,57903
+60323	Aleke	10164,54607
+60329	Bagatelle	183
+60347	Beni	39268,54112
+60366	Frevo-canção	21725
+60382	Character Piece	183
+60392	Theme and Variation	183
+60395	Pigfuck	405,38713
+60425	Cumbia norteña peruana	20971
+60428	Dikir barat	55079
+60433	Post-Dubstep	31431
+60437	Neue Volksmusik	60756
+60448	Valencian Folk Music	21077
+60498	Krushclub	31431,46754
+60521	Ogene Music	42761
+60540	Nanyin	61919
+60578	Sermons	492
+60586	Palo de mayo	10164,62168
+60603	Future Core	42952,43776
+60613	Dondang sayang	55079
+60618	Cumbia rebajada	35065
+60622	Electro Hop	36,82
+60646	Chaozhou xianshi	25511,61919
+60672	Kakawin	27084,48085
+60694	Guangdong yinyue	61919
+60715	Batonebi Song	21093,35726
+60756	Scenes & Movements	
+60758	Yugoslav New Wave	60756
+60764	Louisville Sound	60756
+60775	Palm Desert Scene	60756
+60779	NOLA Sludge	60756
+60780	Doujin Music	60756
+60791	Nueva ola	60756
+60792	RABM	60756
+60804	Scam Rap	109
+60812	Holy Terror	60756
+60815	Vixa	60756
+60826	Straight Edge	60756
+60833	Greenwich Village Scene	60756
+60862	Urban Grooves	60756
+60867	Novaya scena	60756
+60868	Filk	60756
+60871	Japanese Idol	60756
+60875	Nova vanguarda paulistana	60756
+60884	Chicago School	60756
+60906	Aussie Pub Rock	60756
+60920	Women's Music Movement	60756
+60956	Rock radical vasco	60756
+60957	Pop Kreatif	36,60756
+60972	New Weird America	60756
+60998	Vocaloid Scene	60756
+61009	Madchester	60756
+61010	Młoda Polska	60756
+61017	Zimdancehall	60756
+61021	Dance-Punk Revival	25910,33122
+61033	Hardline	62171
+61035	Cascadian Black Metal	60756
+61046	Emo Revival	60756
+61050	Chinese Literati Music	31570
+61057	Q-Pop	60756
+61058	The Wave	60756
+61070	Alternative Idol	60871
+61073	Windmill Scene	60756
+61094	Hauntology	
+61098	Rock barrial	60756
+61106	Clube da esquina	60756
+61109	New Tone	145,60756
+61112	Hoboken Sound	60756
+61138	Brony Music	60756
+61143	Ultra	60756
+61158	Little Band Scene	60756
+61160	Buchiage Trance	44065
+61191	Touhou Music	60780
+61200	New Primitivism	60756
+61202	Bloghouse	60756
+61213	Igorot Music	26458,39556
+61214	Russemusikk	60756
+61216	Scottish Country Dance Music	21185
+61242	OtoMAD	57978
+61243	Sovietwave	60756
+61275	Gothenburg Sound	433,60756
+61286	Red Disco	320
+61287	T-Pop	60756
+61288	Rock urbano mexicano	60756
+61289	Praise Break	65613
+61295	Brno Alternative Scene	60756
+61297	Free Car Music	31066,36339
+61330	Hellenic Black Metal	189,60756
+61331	Bristol Sound	60756
+61334	Český underground	60756
+61338	Hokkien Pop	21071
+61340	Jersey Shore Sound	5,60756
+61351	Positive Punk	160,595,60756
+61352	Nagoya kei	21820
+61353	Football Chant	10448
+61371	Neue Deutsche Todeskunst	10191
+61376	Hip-hopolo	60756
+61382	SoundClown	60756
+61383	Kunqu Opera	20191,31570
+61386	Bhajan	622,10472
+61404	Neo-Canterbury	625
+61406	Rock subterráneo	60756
+61456	Twoubadou	54001
+61457	Siberian Punk	60756
+61545	Movida madrileña	60756
+61547	Asian Underground	60756
+61581	San Francisco Sound	60756
+61593	Seapunk	60756
+61597	LA Beat Scene	60756
+61601	Son montuno	21417
+61604	Thall	545,29391
+61629	Trikitixa	21183
+61631	Česká alternativní scéna	60756
+61632	Bosstown Sound	60756
+61634	Revolution Summer	65681
+61636	J-Euro	29254,62998
+61674	Ilocano Music	39556
+61703	Kote kei	21820
+61704	Change Ringing	55883
+61722	Toypop	
+61747	New London Jazz	60756
+61749	Sa'idi	30752,57977
+61769	Loft Jazz	60756
+61804	Soft Visual	21820
+61805	Toytown Pop	36
+61817	CBGB Scene	60756
+61894	Process Music	201
+61912	Leningrad Rock Club Scene	60756
+61919	Sizhu Music	46918
+61939	Occult Rock	67
+61973	Demoscene	60756
+62010	Laurel Canyon Scene	60756
+62031	Slimepunk	31431
+62048	Texas Psychedelia	60756
+62084	Gurage Music	51615
+62117	New Weird Finland	60756
+62148	Sitarsploitation	10203,62992
+62168	Central American Music	32988
+62171	Vegan Straight Edge	60826
+62243	Mūsīqā lubnāniyya	27921,57479
+62246	Kansai No Wave	60756
+62260	Sacred Singing Circle	
+62278	Bhojpuri Pop	26328
+62280	Fort Thunder Scene	60756
+62282	Kan ha diskan	27056
+62286	Ambient Plugg	46816
+62324	Audio Documentary	
+62329	Second British Folk Revival	60756
+62335	Cuddlecore	378
+62336	Frevo elétrico	21725
+62341	Chicha	20971
+62406	P-Pop	36,60756
+62435	Wyrd Folk	211
+62456	Christian Hardcore	60756
+62478	Romantic Style	590
+62502	Polka peruana	10136,10141
+62521	Hi-Tech Full-On	93
+62559	Loner Folk	209
+62565	Scottish Folk Revival	60756
+62579	Philly Drill	36339,47549
+62648	Xian Psych	207,361
+62649	Passion	183,10269
+62666	3-Step	37489
+62672	Afrofuturism	60756
+62675	Romance	32996
+62691	Garage Psych	361,401
+62705	New Partisans	60756
+62736	Rock sónico	60756
+62770	Vietnamese New Wave	60756
+62776	Maidcore	60756
+62789	Teutonic Thrash Metal	60756
+62790	Bacardi	20939
+62811	South Florida SoundCloud Rap	30
+62818	Country Folk	166,209
+62827	Free Noise	60756
+62840	Bernese Dialect Scene	60756
+62841	Flint Sound	47549
+62845	Rain Sounds	20665
+62851	Voëlvry Movement	60756
+62852	Landó	10141
+62865	English Underground	60756
+62866	Düsseldorf School	60756
+62899	Franco-Flemish School	10061,60756
+62909	Dek Bass	622,31431,60756
+62940	New Pop	60756
+62948	Florida Fast Music	60756
+62963	Motswako	11,32057,60756
+62968	Microfunk	30073
+62974	Epadunk	60756
+62983	Melodic Bass	31431
+62992	Psychsploitation	37294,60756
+62996	Progg	60756
+62998	Wa Euro	380,35195
+63006	Frat Rap	22
+63018	Wizard Rock	60756
+63019	Mafioso Rap	109
+63024	Tunantada	57340
+63055	Pueblo Music	47551
+63072	Huaylarsh	10037,57340
+63088	Hard Beat	10404
+63091	Tassa	55057
+63108	Krishnacore	60826
+63109	American Gamelan	201
+63148	Ladbroke Grove Scene	60756
+63149	Nova srpska scena	60756
+63150	Houston Sound	11
+63151	Brooklyn Drill	28
+63160	Road Rap	109,60756
+63188	Shoor	39350
+63189	Autonomic	30073
+63209	Symphonic Mugham	22197,30320
+63212	Terror Plugg	46816
+63213	Deep Drum and Bass	86
+63241	Concertina Band	55883
+63242	English Pastoral School	183,55883
+63243	Lisu Music	35914
+63246	H8000	62171
+63274	Taoist Ritual Music	46918
+63275	String Quartet	470
+63298	Haozi	294,25511
+63299	Cosmic Country	121
+63313	Achomi Music	33716
+63330	New Brunswick Basement Scene	60756
+63336	Early Hardstyle	21072
+63337	Nustyle	21072
+63371	Harlem Renaissance	60756
+63374	Gilaki Music	41575
+63375	Taqwacore	60756
+63381	West Side Sound	231,60756
+63399	New German School	184
+63437	Haight-Ashbury Scene	61581
+63442	Worldbeat	
+63480	Chimaychi	21936,57340
+63503	Friese bries	60756
+63518	Bronx Drill	28
+63562	British Trad Jazz	60756
+63563	West Coast Sound of Holland	60756
+63564	Second Viennese School	60756
+63580	Frapcore	272,60756
+63581	Desi Hip Hop	60756
+63590	Cumbia salvadoreña	10047,62168
+63599	Punk Poetry	141,38713
+63600	Purísima	519,10472,62168
+63604	Akron Sound	60756
+63618	Bantengan	53907
+63655	Liquid Riddim	36214
+63674	Beat Rock	129,630
+63701	Nardcore	60756
+63705	First Wave of Detroit Techno	60756
+63717	Darmstadt School	60756
+63726	Jawaiian	581,54437
+63794	Chicago No Wave	60756
+63799	Canto degli Alpini	10359,26958
+63800	Muak	28306
+63825	Chamamé tropical	21732
+63841	Cleveland Punk	60756
+63843	Sissy Bounce	10304
+63844	Xibei feng	46918,60756
+63879	Trova rosarina	60756
+63891	Youth Crew	60826
+63931	Bay Area Thrash Metal	60756
+63933	Beijing New Sound	60756
+63934	Sichuan Opera	20191
+63963	Burrakatha	42966
+63965	Manchu Music	30823,54389
+63971	Česká nová vlna	60756
+64004	Stoner Rap	11
+64023	Moscow School	60756
+64040	Son nica	519,62168
+64041	Warez Scene	60756
+64042	Son de pascua	519,597,62168
+64051	Furry Music	60756
+64070	Kai	10226,54389
+64085	Chopper	16
+64149	Ragtime Song	328
+64151	Doble paso	590
+64162	Jilala Music	43109,54056,57903
+64174	Northern Gothic	60756
+64192	Utaite	60998
+64212	New Way of Danish Fuck You	60756
+64215	Sunset Strip Glam Metal	60756
+64240	New Wave of New Wave	60756
+64275	Mentai Rock	60756
+64299	Hát lô tô	47078
+64307	High Quality Rip	60756
+64308	Trap Dancehall	302
+64309	Chicago Polka	10136,51011,52757
+64310	Naxi Music	46918
+64317	Abakuá Music	32800
+64356	Coke Rap	109
+64374	Neo-City Pop	33688
+64375	Sindhi Music	622
+64377	Technoid	86
+64380	Authenticité	60756
+64391	Pansy Craze	60756
+64412	Hưng ca	60756
+64414	Saint Petersburg School	184
+64426	Baqashot	10459,43061,51548
+64431	Industrial Folk Song	10448
+64433	Eastern-Style Polka	10136,51011,52757
+64434	Gaana	622
+64442	Luxembourgish Folk Music	31289,55872
+64443	Foxtrot	51011
+64454	San Diego Sound	60756
+64462	New York School	60756
+64515	Second Wave of Detroit Techno	60756
+64519	Hot Rod Music	39530
+64545	Sweet Jazz	6
+64580	Mappila	32029,43109
+64598	Goan Music	622
+64610	West Coast Jazz	6
+64642	Pásztordal	20160
+64643	Roman School	183,60756
+64660	Scene	60756
+64670	Classic Ragtime	183,328
+64690	Happy Rock	64660
+64722	Schottische	53511
+64728	Slowed & Reverb	
+64766	BRock	60756
+64780	Neoromanticism	201
+64789	Boyfriend Country	168,309
+64792	Funk consciente	21335
+64801	Pennsylvania Dutch Folk Music	31697,39541
+64803	Chikipunk	60756
+64849	DMV Hip Hop	28
+64851	Midwest Hip Hop	60756
+64856	Rabbit Song	621,47551
+64857	Ghost Dance Song	621,10163,47551
+64869	Neon Pop Punk	280,630
+64901	Drinking Song	10448
+64903	Kumina	10229,31388
+64906	Bentonia School	132
+64907	Military Cadence	294
+64949	Doom WAD Music	60756
+64997	Polifonia occitana	21012,21073
+65003	Agronejo	32271
+65005	Crisálida sónica	60756
+65050	Hornpipe	53511
+65055	The Batcave	60756
+65062	Tarz	36,622,53923
+65064	Machine Rock	427
+65115	Fandango	58349
+65130	Nueva escena chilena	60756
+65133	Rock triste	60756
+65169	Zemirot	51548
+65200	Black Rio	60756
+65287	Xtra Raw	47102
+65291	Dark Garage	10477
+65292	New Direction	41463,60756
+65294	Bay Area Hip Hop	29
+65322	Battle Rap	11
+65348	Los Angeles Counterculture	60756
+65365	'Ote'a	52526
+65366	Yemenite Jewish Diwan	41575,43061
+65382	Indie Sleaze Revival	60756
+65401	Séga tambour	31962
+65413	The Sound of Young Scotland	60756
+65415	Concert Spiritual	10015
+65448	Lavani	51998
+65454	Rock Kapak	67,55079,60756
+65458	Pessoal do Ceará	60756
+65466	Neo Rave	52469,60756
+65535	Neo-Bop	6
+65538	Dark Disco	31431
+65562	Pécs Underground Scene	60756
+65613	Black Gospel	10014,51011
+65629	Navajo Music	47551
+65657	O'odham Music	47551
+65672	Jesus Music	10187
+65679	Cururu	47557
+65681	D.C. Hardcore	60756
+65684	Umeå Hardcore	60756
+65687	Trance 2.0	93
+65697	Piosenka aktorska	31012,52757
+65717	Samba Rap	11,542
+65759	British Beat Boom	60756
+65761	Topanga Canyon Scene	60756
+65767	Música festera	10116,21077
+65778	Waila	65657
+65806	Electro Trance	93
+65818	Boston Hardcore	60756
+65820	Dreamwave	34144
+65849	Hollandse School	60756
+65866	Jungle Techno	25191
+65867	Free Funk	68,10279
+65877	Mugithi	39268
+65884	Spiritual Art Song	53250,65415
+65888	TBM	91,337
+65917	Coplas cajamarquinas	57340
+65938	Dominican Music	519,10164
+65940	Morris Music	27764
+65946	Cueca brava	27045,55943
+65983	Los Angeles Hardcore	60756
+65997	Hardtekk	31431
+66011	Nepali lok geet	31082
+66022	The New Thing	60756
+66041	Rock Against Racism	60756
+66045	Paramaribop	6,54607
+66046	Yanyue	31570
+66067	Frankfurt Sound	60756
+66107	Outrun	31431,34144
+66117	Pandilla	57340
+66134	Keller Synth	31103
+66144	Valaam Chant	41463,41464
+66147	Scum Rock	60756
+66165	Dungeon Chip	31103,33179
+66196	Ultra Metal	60756
+66223	Contemporary A Cappella	10163
+66232	Tecktonik	60756
+66256	Seresta	54602,55607,58922
+66278	Partyschlager	431
+66294	Cumbia sureña peruana	20971
+66299	Dohori	31082
+66317	Gospel Hymn	10014,10472,51011
+66341	Chuscada	21936,57340
+66344	Joseon Punk	60756
+66356	Berlin Techno	60756
+66385	Budget Rock	392
+66396	Du ca	60756
+66397	Epic House	10193
+66405	M'godro	33437
+66421	Hard Renaissance	272,52572
+66430	Tough Guy Hardcore	46758
+66450	Toytown Techno	31431
+66470	Pimp Rap	11
+66473	Bedoui wahrani	30752,56490,57903
+66490	Rustic Stomp	21046
+66491	Chakacha	28381
+66542	Guayla	21690
+66571	São Paulo Queer Underground	60756
+66578	Brumbeat	60756
+66579	Huayno con arpa	21936,57340
+66587	Echtzeitmusik	60756
+66605	New London Silence	60756
+66614	VTuber Music	60756
+66619	Operatic Pop	10160
+66656	La Onda	60756
+66659	Jhumar	622
+66671	Dongzu dage	21012,25511
+66703	Rock Jiwang	630,55079
+66736	Skizzo	10404
+66737	Neo-Trance	271
+66755	Luo Music	39268
+66756	Jibonmukhi gaan	209,558,622
+66758	Minnesang	43687,55872
+66765	Cut-Up Noise	343
+66781	Cumbia tejana	525,10047
+66782	Tecnocumbia	10047
+66794	Pop de guitarras	60756
+66855	Mijikenda Music	39268
+66858	Grupero	20941
+66859	Socialist Realism	60756
+66862	Fahrtenlied	39541
+66877	Moravian Church Music	10269,53511
+66893	Dutch Trancecore	276
+66928	Hollywood Punk	60756
+66929	Reggae panameño	519,10164,62168
+66938	Sikuri	10037
+66939	Medway Scene	60756
+66964	Cumbia sanjuanera	60425
+66977	Cachaca	10047,54607
+66989	Neue Neue Deutsche Welle	60756
+66997	Wandelweiser	60756
+67000	Troubadour Song	43687
+67068	Stomp Dance Song	621,47551
+67119	Austin New Sincerity	60756
+67120	Nagara naam	42879
+67125	Tappa	10480
+67128	Sanjuanito	10037,21396
+67129	Rockaballad	36,55
+67144	Gamelan gambang	50926
+67145	Marinera norteña	36711
+67188	Bozlak	36504
+67205	Christian Metal	137
+67209	Non-Music Beijing Scene	60756
+67211	Sound Map	293,62324
+67214	Pala	42908
+67215	Kadodi	39268
+67223	Frenchtek	21060
+67253	Stotra	622,10472
+67260	ABC No Rio Scene	60756
+67266	Adhan	43109
+67267	Anison	60756
+67268	Taizé Chant	10269,53511
+67280	Tongan Music	21294
+67332	Rockabilly Revival	60756
+67391	Ufie Music	27640,42761
+67395	Romo	60756
+67437	Sana'ani Song	30786,41575
+67438	Milonga ciudadana	10071,26356
+67482	Downtown Music	60756
+67487	Siren Jam	50665
+67530	Rock & Roll Revival	60756
+67532	Cantabrian Music	31875
+67541	Text-Sound Composition	10150,10539
+67569	Zikiri	35773,54056
+67571	Unblack Metal	189,67205
+67586	Cleveland-Style Polka	10136,51011
+67614	Edo Music	35773
+67616	Chanchona	519,62168
+67628	Deutscher Krach	52469
+67655	Osare kei	21820
+67687	Polski kabaret	10
+67744	Bovver Rock	62
+67750	Fourth World	84
+67752	Industrial Musical	455
+67766	Rock bravú	60756
+67786	Groovy Soca	10305
+67834	Tokyo Rockers	60756
+67835	Yakshagana	31384,54121
+67847	New Acoustic Movement	60756
+67875	Sound of Cologne	60756
+67876	Norteño banda	28467
+67885	Maya	36504
+67902	Tobas	519,54607
+67908	Montréal Disco	60756
+67915	Bedroom Screamo	48,103
+67917	Oslo Disco	60756
+67951	Juggalo	60756

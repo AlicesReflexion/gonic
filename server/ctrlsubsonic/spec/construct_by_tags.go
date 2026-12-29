@@ -17,7 +17,7 @@ func LoadAlbumByTags(userID int) func(*gorm.DB) *gorm.DB {
 	return func(q *gorm.DB) *gorm.DB {
 		return q.
 			Scopes(AlbumWithUserPlay(userID), AlbumWithAlbumArtistCredits, AlbumWithUserData(userID)).
-			Preload("Genres").
+			Preload("Genres", db.GenresInOrder("album_genres")).
 			Preload("Labels").
 			Preload("DiscTitles")
 	}
@@ -29,7 +29,7 @@ func LoadTrackByTags(userID int) func(*gorm.DB) *gorm.DB {
 			Scopes(TrackWithAverageRating, TrackWithAlbumArtistCredits, TrackWithUserData(userID)).
 			Preload("Album").
 			Preload("Credits.Artist").
-			Preload("Genres").
+			Preload("Genres", db.GenresInOrder("track_genres")).
 			Preload("ISRCs").
 			Preload("Play", "user_id=?", userID)
 	}

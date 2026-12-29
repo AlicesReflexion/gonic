@@ -252,6 +252,14 @@ type Genre struct {
 	Name string `gorm:"not null; unique_index"`
 }
 
+// GenresInOrder is for preloading the genres of albums and tracks. those they inherit come last, so
+// that the first one is the most telling
+func GenresInOrder(joinTable string) func(*gorm.DB) *gorm.DB {
+	return func(q *gorm.DB) *gorm.DB {
+		return q.Order(joinTable + ".inherited, genres.id")
+	}
+}
+
 // AudioFile is used to avoid some duplication in handlers_raw.go
 // between Track and Podcast
 type AudioFile interface {
