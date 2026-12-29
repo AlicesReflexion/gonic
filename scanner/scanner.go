@@ -455,14 +455,13 @@ func (s *Scanner) scanDir(st *State, absPath string) error {
 //nolint:gocyclo
 func (s *Scanner) populateTrackAndArtists(tx *db.DB, st *State, first bool, album *db.Album, track *db.Track, timeSpec times.Timespec, trprops tags.Properties, trags tags.Tags, basename, absPath string) error {
 	genreNames := tags.ReadValues(trags, tags.Genre, s.multiValueSettings[tags.Genre])
+	genreNames, inheritedNames, err := s.withInheritedGenres(tx, genreNames)
+	if err != nil {
+		return fmt.Errorf("get inherited genres: %w", err)
+	}
 	genreIDs, err := populateGenres(tx, genreNames)
 	if err != nil {
 		return fmt.Errorf("populate genres: %w", err)
-	}
-
-	inheritedNames, err := s.inheritedGenres(tx, genreNames)
-	if err != nil {
-		return fmt.Errorf("get inherited genres: %w", err)
 	}
 	inheritedGenreIDs, err := populateGenres(tx, inheritedNames)
 	if err != nil {
@@ -757,23 +756,27 @@ func populateArtist(tx *db.DB, artistName, musicBrainzID string) (*db.Artist, er
 		FirstOrCreate(&artist).Error
 }
 
-// inheritedGenres returns the genres that the given ones are a part of
-func (s *Scanner) inheritedGenres(tx *db.DB, names []string) ([]string, error) {
+// withInheritedGenres returns the genres, and those that they are a part of
+func (s *Scanner) withInheritedGenres(tx *db.DB, tagged []string) ([]string, []string, error) {
 	if len(s.genreTree) == 0 {
 		s.rymGenreTreeMu.Lock()
 		defer s.rymGenreTreeMu.Unlock()
 		if s.rymGenreTree == nil {
 			tree, err := tx.GetGenreTree()
 			if err != nil {
-				return nil, fmt.Errorf("get genre tree: %w", err)
+				return nil, nil, fmt.Errorf("get genre tree: %w", err)
 			}
 			s.rymGenreTree = tree
 		}
-		return s.rymGenreTree.Ancestors(names), nil
+		names := make([]string, 0, len(tagged))
+		for _, name := range tagged {
+			names = append(names, s.rymGenreTree.Name(strings.TrimSpace(name)))
+		}
+		return names, s.rymGenreTree.Ancestors(names), nil
 	}
 
 	direct := map[string]struct{}{}
-	for _, name := range names {
+	for _, name := range tagged {
 		direct[name] = struct{}{}
 	}
 	var inherited []string
@@ -788,7 +791,7 @@ func (s *Scanner) inheritedGenres(tx *db.DB, names []string) ([]string, error) {
 			}
 		}
 	}
-	return inherited, nil
+	return tagged, inherited, nil
 }
 
 func populateGenres(tx *db.DB, names []string) ([]int, error) {

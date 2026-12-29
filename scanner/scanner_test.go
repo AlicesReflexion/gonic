@@ -277,9 +277,9 @@ func TestInheritedGenres(t *testing.T) {
 	setGenre("European Free Jazz")
 	require.Equal(t, []string{"European Free Jazz", "Free Jazz", "Avant-Garde Jazz", "Jazz"}, genres())
 
-	// what's inherited comes after what isn't, no matter which was there first
+	// spelled like in the tree, and what's inherited comes after what isn't, no matter which was there first
 	setGenre("something else;free jazz")
-	require.Equal(t, []string{"something else", "free jazz", "Avant-Garde Jazz", "Jazz"}, genres())
+	require.Equal(t, []string{"Free Jazz", "something else", "Avant-Garde Jazz", "Jazz"}, genres())
 
 	setGenre("something else")
 	require.Equal(t, []string{"something else"}, genres())

@@ -1194,8 +1194,8 @@ func migrateManualDescriptions(tx *gorm.DB, _ MigrationContext) error {
 	return tx.AutoMigrate(ArtistInfo{}, AlbumInfo{}).Error
 }
 
-// migrateGenreTree adds the genres of Rate Your Music, and gives the genres that albums and tracks have
-// from their tags the ancestors that a scan would
+// migrateGenreTree adds the genres of Rate Your Music, and does to the genres that albums and tracks have
+// from their tags what a scan would: spell them the same, and add their ancestors
 func migrateGenreTree(tx *gorm.DB, _ MigrationContext) error {
 	return tx.Transaction(func(tx *gorm.DB) error {
 		if err := createRYMList(tx, RYMGenres); err != nil {
@@ -1205,17 +1205,35 @@ func migrateGenreTree(tx *gorm.DB, _ MigrationContext) error {
 		if err != nil {
 			return fmt.Errorf("get genre tree: %w", err)
 		}
+		tables := map[string]string{"album_genres": "album_id", "track_genres": "track_id"}
+
 		var genres []*Genre
 		if err := tx.Find(&genres).Error; err != nil {
 			return fmt.Errorf("find genres: %w", err)
 		}
 		for _, genre := range genres {
+			if name := tree.Name(genre.Name); name != genre.Name {
+				old := genre.ID
+				*genre = Genre{}
+				if err := tx.FirstOrCreate(genre, Genre{Name: name}).Error; err != nil {
+					return fmt.Errorf("find or create genre: %w", err)
+				}
+				for table := range tables {
+					if err := tx.Exec(fmt.Sprintf(`UPDATE OR IGNORE %s SET genre_id=? WHERE genre_id=?`, table), genre.ID, old).Error; err != nil {
+						return fmt.Errorf("update %s: %w", table, err)
+					}
+				}
+				// along with its rows that are there with the other spelling already
+				if err := tx.Exec(`DELETE FROM genres WHERE id=?`, old).Error; err != nil {
+					return fmt.Errorf("delete genre: %w", err)
+				}
+			}
 			for _, name := range tree.Ancestors([]string{genre.Name}) {
 				var ancestor Genre
 				if err := tx.FirstOrCreate(&ancestor, Genre{Name: name}).Error; err != nil {
 					return fmt.Errorf("find or create genre: %w", err)
 				}
-				for table, column := range map[string]string{"album_genres": "album_id", "track_genres": "track_id"} {
+				for table, column := range tables {
 					if err := tx.Exec(fmt.Sprintf(`INSERT OR IGNORE INTO %[1]s (%[2]s, genre_id, inherited)
 						SELECT %[2]s, ?, 1 FROM %[1]s WHERE genre_id=? AND NOT inherited`, table, column), ancestor.ID, genre.ID).Error; err != nil {
 						return fmt.Errorf("insert %s: %w", table, err)

@@ -44,13 +44,16 @@ func TestGenreTree(t *testing.T) {
 
 	for names, want := range map[string][]string{
 		"European Free Jazz":           {"Free Jazz", "Avant-Garde Jazz", "Jazz"},
-		"european free jazz;Free jazz": {"Avant-Garde Jazz", "Jazz"},
+		"European Free Jazz;Free Jazz": {"Avant-Garde Jazz", "Jazz"},
 		"Shoegaze;Jazz":                {"Alternative Rock", "Rock"},
 		"Rock":                         nil,
 		"not on the list":              nil,
 	} {
 		require.Equal(t, want, tree.Ancestors(strings.Split(names, ";")), names)
 	}
+	require.Equal(t, "Post-Rock", tree.Name("post-rock"))
+	require.Equal(t, "not on the list", tree.Name("not on the list"))
+
 	// several parents, which have an ancestor in common
 	ancestors := tree.Ancestors([]string{"Crossover Thrash"})
 	require.Subset(t, ancestors, []string{"Thrash Metal", "Hardcore Punk", "Metal", "Punk Rock", "Rock"})
@@ -69,11 +72,11 @@ func TestMigrateGenreTree(t *testing.T) {
 	for _, stmt := range []string{
 		`DROP TABLE rym_genres_parents`,
 		`DROP TABLE rym_genres`,
-		`INSERT INTO albums (id, right_path) VALUES (1, 'a'), (2, 'b')`,
+		`INSERT INTO albums (id, right_path) VALUES (1, 'a'), (2, 'b'), (3, 'c'), (4, 'd')`,
 		`INSERT INTO tracks (id, album_id, filename) VALUES (1, 1, 'a')`,
-		`INSERT INTO genres (id, name) VALUES (1, 'Free Jazz'), (2, 'Jazz'), (3, 'Polka, Rock')`,
-		`INSERT INTO album_genres (album_id, genre_id) VALUES (1, 1), (1, 2), (2, 3)`,
-		`INSERT INTO track_genres (track_id, genre_id) VALUES (1, 1)`,
+		`INSERT INTO genres (id, name) VALUES (1, 'Free Jazz'), (2, 'Jazz'), (3, 'Polka, Rock'), (4, 'free jazz'), (5, 'post-rock')`,
+		`INSERT INTO album_genres (album_id, genre_id) VALUES (1, 1), (1, 2), (2, 3), (3, 1), (3, 4), (4, 5)`,
+		`INSERT INTO track_genres (track_id, genre_id) VALUES (1, 4)`,
 	} {
 		require.NoError(t, testDB.Exec(stmt).Error)
 	}
@@ -87,5 +90,7 @@ func TestMigrateGenreTree(t *testing.T) {
 	}
 	require.Equal(t, "Free Jazz;Jazz;Avant-Garde Jazz*", genres(`album_genres ON genre_id=id WHERE album_id=1`))
 	require.Equal(t, "Polka, Rock", genres(`album_genres ON genre_id=id WHERE album_id=2`))
+	require.Equal(t, "Free Jazz;Avant-Garde Jazz*;Jazz*", genres(`album_genres ON genre_id=id WHERE album_id=3`))
+	require.Equal(t, "Post-Rock;Rock*", genres(`album_genres ON genre_id=id WHERE album_id=4`))
 	require.Equal(t, "Free Jazz;Avant-Garde Jazz*;Jazz*", genres(`track_genres ON genre_id=id WHERE track_id=1`))
 }

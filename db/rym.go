@@ -1,6 +1,7 @@
 package db
 
 import (
+	"cmp"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -56,7 +57,8 @@ func (db *DB) GetRYMList(list RYMList) ([]*RYMEntry, error) {
 
 // GenreTree knows what a genre is a part of. European Free Jazz is Free Jazz, Avant-Garde Jazz and Jazz
 type GenreTree struct {
-	ancestors map[string][]string // by lowercase name, nearest first
+	names     map[string]string   // by lowercase name
+	ancestors map[string][]string // nearest first
 }
 
 func (db *DB) GetGenreTree() (*GenreTree, error) {
@@ -68,7 +70,7 @@ func (db *DB) GetGenreTree() (*GenreTree, error) {
 	for _, entry := range entries {
 		byID[entry.ID] = entry
 	}
-	tree := &GenreTree{ancestors: make(map[string][]string, len(entries))}
+	tree := &GenreTree{names: make(map[string]string, len(entries)), ancestors: make(map[string][]string, len(entries))}
 	for _, entry := range entries {
 		var names []string
 		seen := map[int]struct{}{entry.ID: {}}
@@ -83,24 +85,30 @@ func (db *DB) GetGenreTree() (*GenreTree, error) {
 			names = append(names, byID[id].Name)
 			queue = append(queue[:len(queue):len(queue)], byID[id].Parents...)
 		}
-		tree.ancestors[strings.ToLower(entry.Name)] = names
+		tree.names[strings.ToLower(entry.Name)] = entry.Name
+		tree.ancestors[entry.Name] = names
 	}
 	return tree, nil
 }
 
-// Ancestors returns what the genres are a part of, without those that are among them already. case
-// doesn't matter, as many files have "Post-rock"
+// Name returns how the tree spells a genre. files have both "Post-Rock" and "Post-rock", which would
+// be two genres otherwise. those that aren't in the tree stay as they are
+func (t *GenreTree) Name(name string) string {
+	return cmp.Or(t.names[strings.ToLower(name)], name)
+}
+
+// Ancestors returns what the genres are a part of, without those that are among them already. the
+// names have to be from Name
 func (t *GenreTree) Ancestors(names []string) []string {
 	seen := map[string]struct{}{}
 	for _, name := range names {
-		seen[strings.ToLower(name)] = struct{}{}
+		seen[name] = struct{}{}
 	}
 	var ret []string
 	for _, name := range names {
-		for _, ancestor := range t.ancestors[strings.ToLower(name)] {
-			key := strings.ToLower(ancestor)
-			if _, ok := seen[key]; !ok {
-				seen[key] = struct{}{}
+		for _, ancestor := range t.ancestors[name] {
+			if _, ok := seen[ancestor]; !ok {
+				seen[ancestor] = struct{}{}
 				ret = append(ret, ancestor)
 			}
 		}
