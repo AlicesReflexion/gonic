@@ -236,6 +236,12 @@ func TestDescriptionsOnlyForAdmin(t *testing.T) {
 	require.True(t, dbc.First(&db.ArtistInfo{}).RecordNotFound())
 
 	require.Contains(t, request(admin, http.MethodGet, "/edit_description?artist=Weezer", "").Body.String(), "<textarea")
+
+	// a link that somebody else made must not run anything
+	body := request(admin, http.MethodGet, "/edit_description?artist="+url.QueryEscape(`"><script>alert(1)</script>`), "").Body.String()
+	require.NotContains(t, body, "<script>alert")
+	require.Equal(t, 2, strings.Count(body, "&lt;script&gt;alert(1)")) // the search field, and the message that there is none
+
 	request(admin, http.MethodPost, save, "text=mine")
 	var info db.ArtistInfo
 	require.NoError(t, dbc.First(&info).Error)

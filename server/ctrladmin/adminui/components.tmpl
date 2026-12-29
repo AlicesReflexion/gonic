@@ -1,3 +1,5 @@
+{{/* only what is in pages is escaped automatically, not what is in components. so if it can be from anywhere, it needs "html" here */}}
+
 {{ define "block" }}
     <div class="border-b-2 border-r-2 border-gray-300/80 bg-gray-50 p-4">
         <div class="inline-flex items-center gap-x-3">
@@ -15,13 +17,13 @@
 {{ end }}
 
 {{ define "link" }}
-    <a class="text-blue-500" href="{{ .Props.To }}">{{ slot }}<span class="hidden md:inline">&#8230;</span></a>
+    <a class="text-blue-500" href="{{ .Props.To | html }}">{{ slot }}<span class="hidden md:inline">&#8230;</span></a>
 {{ end }}
 
 {{ define "description_search" }}
     <form class="grid md:grid-cols-[1fr_1fr_auto] gap-2 items-center justify-items-end" action="{{ path "/admin/edit_description" }}" method="get">
-        <input type="text" name="artist" placeholder="artist" value="{{ .Description.Artist }}" required>
-        <input type="text" name="album" placeholder="album (optional)" value="{{ .Description.Album }}">
+        <input type="text" name="artist" placeholder="artist" value="{{ .Description.Artist | html }}" required>
+        <input type="text" name="album" placeholder="album (optional)" value="{{ .Description.Album | html }}">
         <input type="submit" value="find">
     </form>
 {{ end }}
@@ -48,12 +50,12 @@
 {{ end }}
 
 {{ define "ext_link" }}
-    <a class="text-blue-500" href="{{ .Props.To }}" target="_blank" rel="noopener noreferrer">{{ slot }}</a>
+    <a class="text-blue-500" href="{{ .Props.To | html }}" target="_blank" rel="noopener noreferrer">{{ slot }}</a>
 {{ end }}
 
 {{ define "layout_user" }}
     <div class="px-4 text-gray-500 text-right whitespace-nowrap">
-        welcome {{ .User.Name }}
+        welcome {{ .User.Name | html }}
         &#124;
         {{ component "link" (props . "To" (path "/admin/home")) }}home{{ end }}
         &#124;
@@ -105,7 +107,7 @@
                 {{ if eq $flash.Type "warning" }}{{ $colour = "bg-red-200 dark:bg-red-900" }}{{ end }}
                 <div class="p-4 shadow-xs {{ $colour }} inline-flex items-center gap-x-3 w-full">
                     <span class="text-gray-500/80 w-5">{{ component "icon" "circle-info" }}{{ end }}</span>
-                    <span>{{ $flash.Message }}</span>
+                    <span>{{ $flash.Message | html }}</span>
                 </div>
             {{ end }}
             {{ slot }}
