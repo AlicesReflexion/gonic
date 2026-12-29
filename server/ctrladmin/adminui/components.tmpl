@@ -51,12 +51,12 @@
         <template class="rym-row-template">
             <li>
                 <div class="flex">
-                    <button class="rym-expand w-6 shrink-0 text-xl leading-4 text-gray-500 cursor-pointer aria-expanded:rotate-90" type="button" aria-expanded="false">&rsaquo;</button>
-                    <button class="rym-pick grow py-1.5 text-left cursor-pointer hover:underline aria-pressed:font-bold aria-pressed:text-green-500" type="button"></button>
+                    <button class="rym-expand group w-10 md:w-6 shrink-0 text-xl leading-4 text-gray-500 cursor-pointer" type="button" aria-expanded="false"><span class="inline-block group-aria-expanded:rotate-90">&rsaquo;</span></button>
+                    <button class="rym-pick grow py-3 md:py-1.5 text-left cursor-pointer hover:underline aria-pressed:font-bold aria-pressed:text-green-500" type="button"></button>
                 </div>
             </li>
         </template>
-        <template class="rym-parents-template"><div class="pl-6 pb-1.5 text-gray-500"></div></template>
+        <template class="rym-parents-template"><div class="pl-10 md:pl-6 pb-3 md:pb-1.5 text-gray-500"></div></template>
         <template class="rym-children-template"><ul class="pl-6"></ul></template>
         <script type="application/json">{{ .List }}</script>
     </fieldset>
