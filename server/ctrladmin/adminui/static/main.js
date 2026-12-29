@@ -92,7 +92,9 @@ const rymPicker = (picker) => {
   const find = () => {
     const query = plain(search.value);
     if (!query) return [];
-    const rank = ({ plain }) => (plain === query ? 0 : plain.startsWith(query) ? 1 : ` ${plain}`.includes(` ${query}`) ? 2 : 3);
+    const typed = search.value.trim().toLowerCase(); // as there is "Hardcore Punk", and "Hardcore [Punk]"
+    const rank = ({ name, plain }) =>
+      name.toLowerCase() === typed ? 0 : plain === query ? 1 : plain.startsWith(query) ? 2 : ` ${plain}`.includes(` ${query}`) ? 3 : 4;
     return entries.filter((entry) => entry.plain.includes(query)).sort((a, b) => rank(a) - rank(b));
   };
   const show = () => {
