@@ -50,8 +50,9 @@ type planComposer struct {
 	id              int
 	verdict         string
 	manual          sql.NullBool
-	wasClassical    bool
+	automatic       bool // without what an admin says
 	classical       bool
+	was             struct{ automatic, classical bool }
 	tracks, byGenre int // by this composer, and how many of them have a classical genre
 }
 
@@ -158,8 +159,8 @@ func (f *Finder) loadPlanner(ctx context.Context) (*planner, error) {
 		return nil, fmt.Errorf("get artists: %w", err)
 	}
 	var c planComposer
-	if err := each(ctx, tx, `SELECT id, mbid, verdict, manual, classical FROM composers`, nil,
-		[]any{&c.id, &mbid, &c.verdict, &c.manual, &c.wasClassical}, func() { p.composers[mbid], p.mbids[c.id] = new(c), mbid }); err != nil {
+	if err := each(ctx, tx, `SELECT id, mbid, verdict, manual, automatic, classical FROM composers`, nil,
+		[]any{&c.id, &mbid, &c.verdict, &c.manual, &c.was.automatic, &c.was.classical}, func() { p.composers[mbid], p.mbids[c.id] = new(c), mbid }); err != nil {
 		return nil, fmt.Errorf("get composers: %w", err)
 	}
 	var q question
@@ -191,13 +192,13 @@ func (p *planner) classify() {
 		}
 	}
 	for _, c := range p.composers {
-		switch {
-		case c.manual.Valid:
+		c.automatic = c.verdict == yes
+		if c.verdict == unsure {
+			c.automatic = c.tracks > 0 && 2*c.byGenre >= c.tracks
+		}
+		c.classical = c.automatic
+		if c.manual.Valid {
 			c.classical = c.manual.Bool
-		case c.verdict == unsure:
-			c.classical = c.tracks > 0 && 2*c.byGenre >= c.tracks
-		default:
-			c.classical = c.verdict == yes
 		}
 	}
 }
@@ -355,8 +356,8 @@ func (p *planner) storeComposers(ctx context.Context, tx *sql.Tx) error {
 			}
 			continue
 		}
-		if c.classical != c.wasClassical {
-			if _, err := tx.ExecContext(ctx, `UPDATE composers SET classical=? WHERE id=?`, c.classical, c.id); err != nil {
+		if c.automatic != c.was.automatic || c.classical != c.was.classical {
+			if _, err := tx.ExecContext(ctx, `UPDATE composers SET automatic=?, classical=? WHERE id=?`, c.automatic, c.classical, c.id); err != nil {
 				return fmt.Errorf("update composer: %w", err)
 			}
 		}

@@ -213,7 +213,7 @@ Songs that perform one of these pieces, and who plays. Songs without a row aren'
 
 - `piece` has a row in `pieces`. It is a collection if all of it is one song.
 - `movement`, `numeral` and `title` are null if the song is the whole piece. `place` are the positions of the movement and of the parts it is in, for sorting, and `within` the titles of these parts. `place` has a 0 if a position isn't known.
-- `version` is null for the original. Otherwise the song performs an `arrangement`, a `version` (by the composer, or completed or edited by someone else) or an `adaptation` (new music from it). Then `performed` is the work that it really is. The movement is the one of that version, which may not be in `getPieceMovements`.
+- `version` is null for the original. Otherwise the song performs an `arrangement`, a `version` (by the composer, or completed or edited by someone else) or an `adaptation` (new music from it). Then `performed` is the work that it really is. Its `note` and `arrangers` are those of the whole version if the movement has none. The movement is the one of that version, which may not be in `getPieceMovements`.
 - `role` is `voice`, `instrument`, `choir`, `chorusmaster`, `ensemble`, `orchestra`, `concertmaster`, `conductor` or `performer`. `artist` is their ID if they are in `artists`. `plays` has instruments or the voice.
 
 ### userAlbums, userArtists, userSongs

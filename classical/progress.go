@@ -67,6 +67,7 @@ type Composer struct {
 	Songs      int
 	Unsure     bool // an admin should decide
 	Classical  bool
+	Automatic  bool         // whether they would be classical without an admin
 	Manual     sql.NullBool // what an admin said
 }
 
@@ -74,7 +75,7 @@ type Composer struct {
 func (f *Finder) Composers(ctx context.Context) ([]*Composer, error) {
 	res, err := f.db.QueryContext(ctx, `SELECT id, name, substr(born, 1, 4), substr(died, 1, 4),
 			(SELECT count(DISTINCT track_id) FROM composer_artists JOIN track_credits USING (artist_id) WHERE composer_id=composers.id AND role=?),
-			`+isUnsure+`, classical, manual
+			`+isUnsure+`, classical, automatic, manual
 		FROM composers ORDER BY coalesce(nullif(sort_name, ''), name) COLLATE NOCASE`, db.RoleComposer)
 	if err != nil {
 		return nil, fmt.Errorf("get composers: %w", err)
@@ -83,7 +84,7 @@ func (f *Finder) Composers(ctx context.Context) ([]*Composer, error) {
 	var ret []*Composer
 	for res.Next() {
 		var c Composer
-		if err := res.Scan(&c.ID, &c.Name, &c.Born, &c.Died, &c.Songs, &c.Unsure, &c.Classical, &c.Manual); err != nil {
+		if err := res.Scan(&c.ID, &c.Name, &c.Born, &c.Died, &c.Songs, &c.Unsure, &c.Classical, &c.Automatic, &c.Manual); err != nil {
 			return nil, fmt.Errorf("scan composer: %w", err)
 		}
 		ret = append(ret, &c)
@@ -94,10 +95,7 @@ func (f *Finder) Composers(ctx context.Context) ([]*Composer, error) {
 // SetManual stores whether a composer is one of classical music according to an admin. nil leaves it to the
 // shim and the library again
 func (f *Finder) SetManual(ctx context.Context, composerID int, classical *bool) error {
-	// if it's up to the library, the plan knows
-	if _, err := f.db.ExecContext(ctx, `UPDATE composers SET manual=?1,
-			classical=coalesce(?1, CASE verdict WHEN ?2 THEN true WHEN ?3 THEN false ELSE classical END) WHERE id=?4`,
-		classical, yes, no, composerID); err != nil {
+	if _, err := f.db.ExecContext(ctx, `UPDATE composers SET manual=?1, classical=coalesce(?1, automatic) WHERE id=?2`, classical, composerID); err != nil {
 		return fmt.Errorf("update composer: %w", err)
 	}
 	f.planSoon()

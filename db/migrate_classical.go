@@ -14,7 +14,7 @@ import (
 //     for, as new music goes first. retry is when to ask again in unix milliseconds. answer is the MBID
 //     that MusicBrainz has for a composer now, or that of the composer of a work
 //   - composers: verdict is what the shim says about whether they wrote classical music: yes, no or unsure.
-//     manual is what an admin says, if anything. classical is what counts
+//     automatic is what gonic makes of that, manual what an admin says, if anything. classical is what counts
 //   - composer_artists: the artists that are this composer. more than one if tags spell the name differently
 //   - works: collections, pieces and movements. those on the lists of classical composers, and those that a
 //     song in the library performs. so song_works.mbid is the link between songs and works. extra is for works
@@ -37,7 +37,7 @@ func migrateClassical(tx *gorm.DB, _ MigrationContext) error {
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			mbid TEXT NOT NULL UNIQUE, name TEXT NOT NULL, sort_name TEXT NOT NULL,
 			born TEXT NOT NULL, died TEXT NOT NULL,
-			verdict TEXT NOT NULL, manual BOOLEAN, classical BOOLEAN NOT NULL DEFAULT false,
+			verdict TEXT NOT NULL, automatic BOOLEAN NOT NULL DEFAULT false, manual BOOLEAN, classical BOOLEAN NOT NULL DEFAULT false,
 			begin_year INTEGER, end_year INTEGER, periods TEXT NOT NULL DEFAULT '[]'
 		)`,
 		`CREATE TABLE composer_artists (
@@ -66,6 +66,7 @@ func migrateClassical(tx *gorm.DB, _ MigrationContext) error {
 		`CREATE INDEX idx_works_composer_id ON works (composer_id)`,
 		`CREATE INDEX idx_works_piece_id ON works (piece_id)`,
 		`CREATE INDEX idx_works_movement_id ON works (movement_id)`,
+		`CREATE INDEX idx_works_parent ON works (parent) WHERE parent<>''`,
 		`CREATE INDEX idx_works_variant_of ON works (variant_of) WHERE variant_of<>''`,
 		`CREATE INDEX idx_song_works_mbid ON song_works (mbid)`,
 		`CREATE TABLE recordings (
@@ -110,6 +111,7 @@ func classicalTriggers() []string {
 			mark(LibraryPiece, "ROW.piece_id", "song_works s WHERE s.mbid=ROW.mbid AND ROW.piece_id IS NOT NULL"),
 			mark(LibraryPerformance, "s.track_id", "song_works s WHERE s.mbid=ROW.mbid"),
 			mark(LibraryPerformance, "s.track_id", "works w JOIN song_works s ON s.mbid=w.mbid WHERE w.movement_id=ROW.id"),
+			mark(LibraryPerformance, "s.track_id", "works w JOIN song_works s ON s.mbid=w.mbid WHERE w.parent=ROW.mbid AND w.parent<>'' AND w.version<>''"),
 		}},
 		{"song_works", []func(string) string{
 			mark(LibraryPerformance, "ROW.track_id", "(SELECT 1) WHERE true"),

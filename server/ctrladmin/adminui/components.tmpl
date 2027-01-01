@@ -105,7 +105,7 @@
         {{ if .Classical.Failed }}<p class="text-gray-500">{{ .Classical.Failed }} failed, they are tried again later</p>{{ end }}
     </div>
     <p class="pt-3">{{ .Classical.Songs }} songs perform {{ .Classical.Pieces }} pieces. {{ .Classical.Composers }} classical composers</p>
-    {{ if .Classical.Unsure }}<p class="text-gray-500">please decide about {{ .Classical.Unsure }} of them</p>{{ end }}
+    {{ if .Classical.Unsure }}<p class="text-gray-500">please decide about {{ .Classical.Unsure }} composers</p>{{ end }}
 {{ end }}
 
 {{ define "ext_link" }}

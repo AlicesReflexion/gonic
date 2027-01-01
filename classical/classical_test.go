@@ -436,6 +436,14 @@ func TestWhoIsClassical(t *testing.T) {
 	f.run()
 	check()
 
+	// leaving it to gonic again shows at once what it thinks, before there is another plan
+	require.NoError(t, f.SetManual(t.Context(), id("richter"), nil))
+	require.Contains(t, classical(), "richter")
+	require.NoError(t, f.SetManual(t.Context(), id("richter"), new(false)))
+	require.NoError(t, f.SetManual(t.Context(), id("star"), nil))
+	require.NotContains(t, classical(), "star")
+	require.NoError(t, f.SetManual(t.Context(), id("star"), new(true)))
+
 	// it is remembered for when their music comes back
 	f.exec(`DELETE FROM tracks`)
 	require.NoError(t, f.dbc.SetSetting(db.LastScanTime, "3"))

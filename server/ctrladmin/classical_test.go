@@ -56,7 +56,7 @@ func TestComposers(t *testing.T) {
 
 	home := page(controller.ServeHome)
 	require.Contains(t, home, page(controller.ServeClassical))
-	require.Contains(t, home, "please decide about 1 of them")
+	require.Contains(t, home, "please decide about 1 composers")
 	composers := page(controller.ServeComposers)
 	require.Contains(t, composers, "hard to tell, please decide")
 	require.Contains(t, composers, `Max &lt;Richter&gt; <span class="text-gray-500">1966&ndash; 1 songs</span>`)
@@ -64,6 +64,7 @@ func TestComposers(t *testing.T) {
 	require.Empty(t, post(controller.ServeSetComposerDo, "id=7", url.Values{"classical": {"yes"}}).flashW)
 	composers = page(controller.ServeComposers)
 	require.NotContains(t, composers, "hard to tell")
+	require.Contains(t, composers, "automatic: not classical")
 	require.Contains(t, composers, `<option value="yes" selected>`)
 	require.Empty(t, post(controller.ServeSetComposerDo, "id=7", url.Values{"classical": {"no"}}).flashW)
 	require.Contains(t, page(controller.ServeComposers), `<option value="no" selected>`)

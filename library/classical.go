@@ -17,7 +17,8 @@ const isPerformed = `EXISTS (SELECT 1 FROM works w JOIN song_works s ON s.mbid=w
 
 const byPlace = `w.place->>0, w.place->>1, w.place->>2, w.place->>3, w.id`
 
-// songPieces calls movements what they are called in the version that is performed
+// songPieces calls movements what they are called in the version that is performed. what sets this version apart can
+// be on the whole of it only
 const songPieces = `(SELECT json_group_array(json_object(
 		'piece', 'wo-'||w.piece_id,
 		'movement', 'wo-'||m.id,
@@ -27,9 +28,12 @@ const songPieces = `(SELECT json_group_array(json_object(
 		'within', json(w.within),
 		'version', nullif(w.version, ''),
 		'performed', json(iif(w.version='', NULL, json_object(
-			'name', w.name, 'note', nullif(w.note, ''), 'arrangers', json(w.arrangers))))
+			'name', w.name,
+			'note', coalesce(nullif(w.note, ''), nullif(v.note, '')),
+			'arrangers', json(iif(w.arrangers='[]', coalesce(v.arrangers, '[]'), w.arrangers)))))
 	) ORDER BY w.piece_id, ` + byPlace + `)
 	FROM song_works s JOIN works w ON w.mbid=s.mbid LEFT JOIN works m ON m.id=w.movement_id
+		LEFT JOIN works v ON v.mbid=w.parent AND w.kind='movement' AND v.variant<>''
 	WHERE s.track_id=tracks.id AND w.piece_id IS NOT NULL)`
 
 const songPerformers = `(SELECT json_group_array(json_object(

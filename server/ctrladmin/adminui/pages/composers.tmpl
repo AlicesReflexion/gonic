@@ -18,7 +18,7 @@
                 </div>
                 <form action="{{ printf "/admin/set_composer_do?id=%d" $c.ID | path }}" method="post">
                     <select class="auto-submit" name="classical" aria-label="{{ $c.Name | html }}">
-                        <option value="">automatic{{ if not $c.Manual.Valid }}: {{ if not $c.Classical }}not {{ end }}classical{{ end }}</option>
+                        <option value="">automatic: {{ if not $c.Automatic }}not {{ end }}classical</option>
                         <option value="yes"{{ if and $c.Manual.Valid $c.Manual.Bool }} selected{{ end }}>classical</option>
                         <option value="no"{{ if and $c.Manual.Valid (not $c.Manual.Bool) }} selected{{ end }}>not classical</option>
                     </select>
