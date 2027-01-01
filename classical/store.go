@@ -44,22 +44,22 @@ func each(ctx context.Context, tx *sql.Tx, query string, args, dest []any, do fu
 	return res.Err()
 }
 
-// workColumns are what the shim says about a work
+// workColumns are what the shim says about a work, and whether it isn't in the catalogue of its composer
 //
 //nolint:gochecknoglobals
 var workColumns = []string{
-	"mbid", "kind", "parent", "position", "variant", "variant_of", "listed",
+	"extra", "mbid", "kind", "parent", "position", "variant", "variant_of", "listed",
 	"name", "note", "english", "part", "numeral", "number", "set_name", "key", "nickname", "tempo",
 	"opus", "catalogue", "numbers", "form", "type", "scoring",
 	"begin_year", "end_year", "published", "premiered",
 	"status", "arrangers", "cocomposers", "sources",
 }
 
-func workValues(w *lastfm.Composition) []any {
+func workValues(w *work) []any {
 	return []any{
-		w.MBID, w.Kind, w.Parent, orNull(w.Position), w.Variant, w.VariantOf, w.Listed,
+		w.extra, w.MBID, w.Kind, w.Parent, orNull(w.Position), w.Variant, w.VariantOf, w.Listed,
 		w.Name, w.Note, w.English, w.Part, w.Numeral, orNull(toNumber(w.Number)), w.Set, w.Key, w.Nickname, w.Tempo,
-		w.Opus, w.Catalogue, toJSON(numbers(w)), w.Form, w.Type, toJSON(w.Scoring),
+		w.Opus, w.Catalogue, toJSON(numbers(&w.Composition)), w.Form, w.Type, toJSON(w.Scoring),
 		orNull(w.Begin), orNull(w.End), orNull(w.Published), orNull(w.Premiered),
 		toJSON(w.Status), toJSON(people(w.Arrangers)), toJSON(people(w.CoComposers)), toJSON(w.Sources),
 	}
@@ -97,16 +97,20 @@ func orNull(n int) any {
 	return n
 }
 
-// storeWork adds a work, or updates it if something about it is different. a work that another composer has too
-// stays with the first one
-func storeWork(ctx context.Context, tx *sql.Tx, composerID int, w *lastfm.Composition) error {
+// prepareStoreWork is for storeWork, as a catalogue can have thousands of works
+func prepareStoreWork(ctx context.Context, tx *sql.Tx) (*sql.Stmt, error) {
 	columns := strings.Join(workColumns, ", ")
 	marks := strings.Repeat(", ?", len(workColumns))
-	_, err := tx.ExecContext(ctx, fmt.Sprintf(`INSERT INTO works (composer_id, %[1]s) VALUES (?%[2]s)
+	return tx.PrepareContext(ctx, fmt.Sprintf(`INSERT INTO works (composer_id, %[1]s) VALUES (?%[2]s)
 		ON CONFLICT (mbid) DO UPDATE SET (%[1]s)=(excluded.%[3]s)
 		WHERE works.composer_id=excluded.composer_id AND (works.%[4]s) IS NOT (excluded.%[3]s)`,
-		columns, marks, strings.Join(workColumns, ", excluded."), strings.Join(workColumns, ", works.")),
-		append([]any{composerID}, workValues(w)...)...)
+		columns, marks, strings.Join(workColumns, ", excluded."), strings.Join(workColumns, ", works.")))
+}
+
+// storeWork adds a work, or updates it if something about it is different. a work that another composer has too
+// stays with the first one
+func storeWork(ctx context.Context, prepared *sql.Stmt, composerID int, w *work) error {
+	_, err := prepared.ExecContext(ctx, append([]any{composerID}, workValues(w)...)...)
 	return err
 }
 
@@ -121,7 +125,7 @@ func (f *Finder) storeCatalogue(ctx context.Context, composerID int, composer la
 		}
 		performed := map[string]bool{}
 		var mbid string
-		if err := each(ctx, tx, `SELECT DISTINCT mbid FROM song_works`, nil, []any{&mbid}, func() { performed[mbid] = true }); err != nil {
+		if err := each(ctx, tx, `SELECT mbid FROM song_works UNION SELECT variant_of FROM works WHERE composer_id<>?`, []any{composerID}, []any{&mbid}, func() { performed[mbid] = true }); err != nil {
 			return fmt.Errorf("get performed works: %w", err)
 		}
 		old := map[string]*work{}
@@ -131,7 +135,7 @@ func (f *Finder) storeCatalogue(ctx context.Context, composerID int, composer la
 
 		all := map[string]*work{}
 		for mbid, w := range old {
-			if !w.Listed { // it can be from storeLine. otherwise it would be in the catalogue
+			if w.extra {
 				all[mbid] = w
 			}
 		}
@@ -139,9 +143,14 @@ func (f *Finder) storeCatalogue(ctx context.Context, composerID int, composer la
 			all[works[i].MBID] = &work{Composition: works[i]}
 		}
 		keep := needed(works, all, performed)
+		prepared, err := prepareStoreWork(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("prepare: %w", err)
+		}
+		defer prepared.Close()
 		for i := range works {
 			if w := &works[i]; keep[w.MBID] {
-				if err := storeWork(ctx, tx, composerID, w); err != nil {
+				if err := storeWork(ctx, prepared, composerID, &work{Composition: *w}); err != nil {
 					return fmt.Errorf("store work: %w", err)
 				}
 			}
@@ -187,6 +196,11 @@ func needed(catalogue []lastfm.Composition, all map[string]*work, performed map[
 // storeLine adds a work that is not in the catalogue of its composer, with everything it is a part of
 func (f *Finder) storeLine(ctx context.Context, composerID int, works []lastfm.Composition) error {
 	return f.changeWorks(ctx, composerID, func(tx *sql.Tx) error {
+		prepared, err := prepareStoreWork(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("prepare: %w", err)
+		}
+		defer prepared.Close()
 		for i := range works {
 			// the catalogue knows more about these
 			var known bool
@@ -196,7 +210,7 @@ func (f *Finder) storeLine(ctx context.Context, composerID int, works []lastfm.C
 			if known {
 				continue
 			}
-			if err := storeWork(ctx, tx, composerID, &works[i]); err != nil {
+			if err := storeWork(ctx, prepared, composerID, &work{Composition: works[i], extra: true}); err != nil {
 				return fmt.Errorf("store work: %w", err)
 			}
 		}
@@ -224,7 +238,7 @@ func (f *Finder) changeWorks(ctx context.Context, composerID int, do func(*sql.T
 	})
 }
 
-const workQuery = `SELECT id, mbid, kind, parent, coalesce(position, 0), variant, variant_of, listed, name, part, numeral, coalesce(number, '') FROM works `
+const workQuery = `SELECT id, mbid, kind, parent, coalesce(position, 0), variant, variant_of, listed, extra, name, part, numeral, coalesce(number, '') FROM works `
 
 // eachWork gets the works of a composer, with what a resolver needs
 func eachWork(ctx context.Context, tx *sql.Tx, composerID int, do func(w *work)) error {
@@ -234,7 +248,7 @@ func eachWork(ctx context.Context, tx *sql.Tx, composerID int, do func(w *work))
 func queryWorks(ctx context.Context, tx *sql.Tx, where string, arg any, do func(w *work)) error {
 	var w work
 	return each(ctx, tx, workQuery+where, []any{arg},
-		[]any{&w.id, &w.MBID, &w.Kind, &w.Parent, &w.Position, &w.Variant, &w.VariantOf, &w.Listed, &w.Name, &w.Part, &w.Numeral, &w.Number},
+		[]any{&w.id, &w.MBID, &w.Kind, &w.Parent, &w.Position, &w.Variant, &w.VariantOf, &w.Listed, &w.extra, &w.Name, &w.Part, &w.Numeral, &w.Number},
 		func() { do(new(w)) })
 }
 

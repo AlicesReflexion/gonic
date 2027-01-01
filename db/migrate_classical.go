@@ -17,8 +17,9 @@ import (
 //     changed here
 //   - composer_artists: the artists that are this composer. more than one if tags spell the name differently
 //   - works: collections, pieces and movements. those on the lists of classical composers, and those that a
-//     song in the library performs. so song_works.mbid is the link between songs and works. the columns from
-//     piece_id on are worked out from the others, see package classical
+//     song in the library performs. so song_works.mbid is the link between songs and works. extra is for works
+//     that aren't in the catalogue of their composer. the columns from piece_id on are worked out from the
+//     others, see package classical
 //   - recordings, recording_performers: who plays, for releases with classical pieces. songs and albums have
 //     their MBIDs, so they need no link
 //
@@ -52,7 +53,7 @@ func migrateClassical(tx *gorm.DB, _ MigrationContext) error {
 			composer_id INTEGER NOT NULL REFERENCES composers(id) ON DELETE CASCADE,
 			kind TEXT NOT NULL, parent TEXT NOT NULL, position INTEGER,
 			variant TEXT NOT NULL, variant_of TEXT NOT NULL,
-			listed BOOLEAN NOT NULL,
+			listed BOOLEAN NOT NULL, extra BOOLEAN NOT NULL,
 			name TEXT NOT NULL, note TEXT NOT NULL, english TEXT NOT NULL,
 			part TEXT NOT NULL, numeral TEXT NOT NULL, number INTEGER, set_name TEXT NOT NULL,
 			key TEXT NOT NULL, nickname TEXT NOT NULL, tempo TEXT NOT NULL,

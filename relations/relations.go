@@ -59,7 +59,7 @@ type Finder struct {
 	sources    []*source
 	unlinked   atomic.Bool // there can be answers that updateLinks hasn't seen
 	answers    atomic.Int64
-	linkedScan string      // time of the last scan that updateLinks has seen
+	linkedScan string // time of the last scan that updateLinks has seen
 }
 
 func New(dbc *db.DB, asker Asker, isScanning func() bool) *Finder {
@@ -320,6 +320,8 @@ func (s *source) store(ctx context.Context, song song, answer lastfm.Relations, 
 		return fmt.Errorf("commit: %w", err)
 	}
 	s.unlinked.Store(true)
-	s.answers.Add(1)
+	if s.name == MusicBrainz {
+		s.answers.Add(1)
+	}
 	return nil
 }

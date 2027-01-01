@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"go.senan.xyz/gonic/db"
@@ -67,9 +68,9 @@ type planTrack struct {
 }
 
 type planWork struct {
-	mbid                    string
-	looks                   bool
-	composer, pieceComposer int // the same one, unless it is another version of someone's piece. 0 if it isn't stored
+	mbid, title             string
+	composer, pieceComposer int    // the same one, unless it is another version of someone's piece. 0 if it isn't stored
+	original                string // what it is another version of, if that isn't stored
 }
 
 type planArtist struct {
@@ -116,18 +117,32 @@ func (f *Finder) loadPlanner(ctx context.Context) (*planner, error) {
 		lookups: map[question]planLookup{}, artists: map[string]int{}, want: map[question]int{}}
 
 	var trackID, albumID int
-	var title string
 	var w planWork
-	if err := each(ctx, tx, `SELECT track_id, album_id, song_works.mbid, song_works.name, coalesce(works.composer_id, 0), coalesce(pieces.composer_id, 0)
+	if err := each(ctx, tx, `SELECT track_id, album_id, song_works.mbid, song_works.name, coalesce(works.composer_id, 0), coalesce(pieces.composer_id, 0),
+			iif(pieces.listed, '', coalesce(
+				(SELECT works.variant_of WHERE works.variant_of<>'' AND works.variant_of NOT IN (SELECT mbid FROM works)),
+				(SELECT pieces.variant_of WHERE pieces.variant_of NOT IN (SELECT mbid FROM works)), ''))
 		FROM song_works JOIN tracks ON tracks.id=track_id LEFT JOIN works ON works.mbid=song_works.mbid LEFT JOIN works pieces ON pieces.id=works.piece_id`,
-		nil, []any{&trackID, &albumID, &w.mbid, &title, &w.composer, &w.pieceComposer}, func() {
+		nil, []any{&trackID, &albumID, &w.mbid, &w.title, &w.composer, &w.pieceComposer, &w.original}, func() {
 			if p.tracks[trackID] == nil {
 				p.tracks[trackID] = &planTrack{album: albumID}
 			}
-			w.looks = looksClassical.MatchString(title)
 			p.tracks[trackID].works = append(p.tracks[trackID].works, w)
 		}); err != nil {
 		return nil, fmt.Errorf("get works of songs: %w", err)
+	}
+	// MusicBrainz doesn't know what every recording is
+	byGenre := map[int]bool{}
+	if err := each(ctx, tx, `SELECT id, album_id FROM tracks WHERE album_id IN (`+db.ClassicalAlbums+`)`, nil, []any{&trackID, &albumID}, func() {
+		byGenre[albumID] = true
+		if p.tracks[trackID] == nil {
+			p.tracks[trackID] = &planTrack{album: albumID}
+		}
+	}); err != nil {
+		return nil, fmt.Errorf("get classical albums: %w", err)
+	}
+	for _, t := range p.tracks {
+		t.byGenre = byGenre[t.album]
 	}
 	var a planArtist
 	if err := each(ctx, tx, `SELECT track_id, artists.id, name, music_brainz_id FROM track_credits JOIN artists ON artists.id=artist_id WHERE role=?`,
@@ -137,13 +152,6 @@ func (f *Finder) loadPlanner(ctx context.Context) (*planner, error) {
 			}
 		}); err != nil {
 		return nil, fmt.Errorf("get composers of songs: %w", err)
-	}
-	byGenre := map[int]bool{}
-	if err := each(ctx, tx, db.ClassicalAlbums, nil, []any{&albumID}, func() { byGenre[albumID] = true }); err != nil {
-		return nil, fmt.Errorf("get classical albums: %w", err)
-	}
-	for _, t := range p.tracks {
-		t.byGenre = byGenre[t.album]
 	}
 	var mbid string
 	if err := each(ctx, tx, `SELECT id, tag_brainz_id FROM albums WHERE tag_brainz_id<>''`, nil, []any{&albumID, &mbid}, func() { p.releases[albumID] = mbid }); err != nil {
@@ -178,12 +186,10 @@ func (p *planner) composer(mbid string) *planComposer {
 // those whose songs mostly have a classical genre
 func (p *planner) classify() {
 	for _, t := range p.tracks {
-		for _, a := range t.composers {
-			if c := p.composer(a.mbid); c != nil {
-				c.tracks++
-				if t.byGenre {
-					c.byGenre++
-				}
+		for c := range p.composersOf(t) {
+			c.tracks++
+			if t.byGenre {
+				c.byGenre++
 			}
 		}
 	}
@@ -197,6 +203,23 @@ func (p *planner) classify() {
 			c.classical = c.verdict == yes
 		}
 	}
+}
+
+// composersOf returns those in the tags. they may not have all, so for classical albums also those of the works. not
+// for others, as it depends on this whether their works are known
+func (p *planner) composersOf(t *planTrack) map[*planComposer]bool {
+	ret := map[*planComposer]bool{}
+	for _, a := range t.composers {
+		ret[p.composer(a.mbid)] = true
+	}
+	if t.byGenre {
+		for _, w := range t.works {
+			ret[p.composers[p.mbids[w.composer]]] = true
+			ret[p.composer(p.lookups[question{askWork, w.mbid}].answer)] = true
+		}
+	}
+	delete(ret, nil)
+	return ret
 }
 
 func (p *planner) findQuestions() {
@@ -231,10 +254,9 @@ func (p *planner) ask(kind, mbid string, album int) {
 }
 
 func (p *planner) askAboutTrack(t *planTrack) {
-	var hasPiece, looksClassical, isOpen, byClassical, isKnown bool
+	var hasPiece, isOpen, byClassical, isKnown bool
 	for _, w := range t.works {
 		hasPiece = hasPiece || w.pieceComposer != 0
-		looksClassical = looksClassical || w.looks
 	}
 	for _, a := range t.composers {
 		if a.mbid == "" || isPlaceholder(a.name) || p.lookups[question{askComposer, a.mbid}].status == statusUnknown {
@@ -250,7 +272,9 @@ func (p *planner) askAboutTrack(t *planTrack) {
 			isOpen = isOpen || !p.isLoaded(a.mbid)
 		}
 	}
-	if !hasPiece && !looksClassical && !t.byGenre && !byClassical {
+	// the titles last, as it takes a while to look at those of a whole library
+	if !hasPiece && !t.byGenre && !byClassical &&
+		!slices.ContainsFunc(t.works, func(w planWork) bool { return looksClassical.MatchString(w.title) }) {
 		return
 	}
 	for _, a := range t.composers {
@@ -262,6 +286,9 @@ func (p *planner) askAboutTrack(t *planTrack) {
 		p.ask(askRelease, release, t.album)
 	}
 	for _, w := range t.works {
+		if w.original != "" {
+			p.ask(askWork, w.original, t.album)
+		}
 		switch {
 		case w.pieceComposer != 0:
 			// they may not be in the tags

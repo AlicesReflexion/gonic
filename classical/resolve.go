@@ -21,7 +21,8 @@ const maxDepth = 10
 
 // work is a composition as it is in the database
 type work struct {
-	id int
+	id    int
+	extra bool // not in the catalogue of its composer
 	lastfm.Composition
 }
 

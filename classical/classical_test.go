@@ -299,6 +299,37 @@ func TestRefresh(t *testing.T) {
 	require.Equal(t, []string{"one-1|one-1", "two|another name", "three|three"}, f.rows(`SELECT mbid, name FROM works ORDER BY id`))
 	require.Equal(t, []string{`Invention, op. 1|Bach|another name|one-1||[1]|[]`}, f.songs())
 	require.NotEqual(t, []string{"1"}, f.rows(`SELECT updated FROM composers`))
+
+	// and the movement was merged with another one
+	c.Works, c.Updated = []lastfm.Composition{works[2], composition(movement, "two-2", "two", 2)}, c.Updated+1
+	f.catalogues["bach"] = c
+	f.works["one-1"] = lastfm.Compositions{Lookup: lastfm.Lookup{Current: "two-2"}, Composer: lastfm.Composer{Named: lastfm.Named{MBID: "bach"}}, Works: c.Works}
+	f.makeDue()
+	f.run()
+	require.Equal(t, []string{`Invention, op. 1|Bach|another name|two-2||[2]|[]`}, f.songs())
+	require.Equal(t, []string{"two|0", "two-2|0"}, f.rows(`SELECT mbid, +extra FROM works ORDER BY mbid`))
+}
+
+// arrangements lead to the original, whoever they are by
+func TestOriginals(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.addComposer("bach", "Bach", yes, variant(composition(piece, "bwv", "", 0), "arrangement", "concerto"))
+	marcello := lastfm.Composer{Named: lastfm.Named{MBID: "marcello"}}
+	f.works["concerto"] = lastfm.Compositions{Composer: marcello, Works: []lastfm.Composition{composition(piece, "concerto", "", 0)}}
+	f.works["nameless"] = lastfm.Compositions{Works: []lastfm.Composition{variant(composition(piece, "nameless", "", 0), "arrangement", "concerto")}}
+	f.addComposer("marcello", "Marcello", yes, composition(piece, "concerto", "", 0), composition(piece, "sonata", "", 0))
+	album := f.addAlbum("album", "Classical")
+	f.addSong(album, "a", "bwv", "Bach=bach")
+	f.addSong(album, "b", "nameless")
+	f.run()
+	require.Equal(t, []string{`a|Marcello|concerto|-|arrangement|[]|[]`, `b|Marcello|concerto|-|arrangement|[]|[]`}, f.songs())
+	require.Equal(t, []string{"bwv", "concerto", "nameless", "sonata"}, f.rows(`SELECT mbid FROM works ORDER BY mbid`))
+
+	f.makeDue()
+	f.run()
+	require.Len(t, f.songs(), 2)
+	require.Empty(t, f.run())
 }
 
 // what the tags don't say comes from the works
@@ -337,6 +368,17 @@ func TestWithoutTags(t *testing.T) {
 		JOIN composers ON composers.id=composer_id JOIN artists ON artists.id=artist_id ORDER BY artist_id`))
 }
 
+// MusicBrainz doesn't link all recordings to a work
+func TestWithoutWorks(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.addComposer("bach", "Bach", yes, composition(piece, "one", "", 0))
+	song := f.addSong(f.addAlbum("album", "Classical"), "a", "", "Bach=bach")
+	f.exec(`DELETE FROM song_works WHERE track_id=?`, song)
+	require.Equal(t, []string{"composer bach", "catalogue bach 1"}, f.run())
+	require.Equal(t, []string{"Bach|one"}, f.rows(`SELECT composers.name, works.name FROM works JOIN composers ON composers.id=composer_id`))
+}
+
 func TestArtists(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
@@ -367,10 +409,14 @@ func TestWhoIsClassical(t *testing.T) {
 	f.addSong(ambient, "Music, op. 1", "eno-1", "eno=eno")
 	f.addSong(ambient, "Cover of op. 2", "bach-1", "bach=bach")
 	f.addSong(ambient, "Shooting, op. 3", "star-1", "star=star")
+	// not in the tags
+	f.addComposer("frahm", "frahm", unsure, composition(piece, "frahm-1", "", 0), composition(piece, "frahm-2", "", 0))
+	f.works["frahm-1"] = lastfm.Compositions{Composer: lastfm.Composer{Named: lastfm.Named{MBID: "frahm"}}, Works: []lastfm.Composition{composition(piece, "frahm-1", "", 0)}}
+	f.addSong(f.addAlbum("c", "Modern Classical"), "All", "frahm-1", "Nils")
 	f.run()
 	classical := func() []string { return f.rows(`SELECT name FROM composers WHERE classical ORDER BY name`) }
-	require.Equal(t, []string{"bach", "richter"}, classical())
-	require.Equal(t, []string{"bach|2", "richter|2"}, f.rows(`SELECT composers.name, count(*) FROM works JOIN composers ON composers.id=composer_id GROUP BY 1 ORDER BY 1`))
+	require.Equal(t, []string{"bach", "frahm", "richter"}, classical())
+	require.Equal(t, []string{"bach|2", "frahm|2", "richter|2"}, f.rows(`SELECT composers.name, count(*) FROM works JOIN composers ON composers.id=composer_id GROUP BY 1 ORDER BY 1`))
 
 	// an admin knows better, in both directions. no scan changes that, or another answer of the shim
 	id := func(name string) int {
@@ -382,8 +428,8 @@ func TestWhoIsClassical(t *testing.T) {
 	require.NoError(t, f.SetManual(t.Context(), id("star"), new(true)))
 	require.Equal(t, []string{"catalogue star 1"}, f.run())
 	check := func() {
-		require.Equal(t, []string{"bach", "star"}, classical())
-		require.Equal(t, []string{"bach|2", "star|2"}, f.rows(`SELECT composers.name, count(*) FROM works JOIN composers ON composers.id=composer_id GROUP BY 1 ORDER BY 1`))
+		require.Equal(t, []string{"bach", "frahm", "star"}, classical())
+		require.Equal(t, []string{"bach|2", "frahm|2", "star|2"}, f.rows(`SELECT composers.name, count(*) FROM works JOIN composers ON composers.id=composer_id GROUP BY 1 ORDER BY 1`))
 	}
 	check()
 	require.NoError(t, f.dbc.SetSetting(db.LastScanTime, "2"))
@@ -472,6 +518,16 @@ func TestWaiting(t *testing.T) {
 	f.exec(`UPDATE classical_lookups SET retry=0 WHERE mbid='4' AND kind='catalogue'`)
 	f.catalogues["4"] = loaded
 	require.Equal(t, []string{"catalogue 4 1", "catalogue 1 1", "catalogue 0 1", "release album-4", "release album-1", "release album-0"}, f.run())
+
+	// also when they are asked for again after a failure
+	for _, name := range []string{"2", "3"} {
+		f.catalogues[name] = lastfm.Compositions{Lookup: lastfm.Lookup{Status: statusFailed}}
+	}
+	f.makeDue()
+	f.run()
+	f.exec(`UPDATE classical_lookups SET status='working', retry=retry+1e9 WHERE kind='catalogue' AND mbid IN ('0', '1', '4')`)
+	f.exec(`UPDATE classical_lookups SET retry=0 WHERE status='failed'`)
+	require.Empty(t, f.run())
 
 	// not during a scan
 	f.makeDue()

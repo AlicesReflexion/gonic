@@ -36,7 +36,7 @@ func (f *Finder) next(ctx context.Context, now time.Time) (*dueQuestion, error) 
 	var q dueQuestion
 	// what was never answered comes before what is only asked again. then the newest albums
 	err := f.db.QueryRowContext(ctx, `SELECT kind, mbid, status, failures, answer FROM classical_lookups
-		WHERE retry<=?1 AND (kind<>?2 OR status<>'new' OR (SELECT count(*) FROM classical_lookups WHERE status=?3)<?4)
+		WHERE retry<=?1 AND (kind<>?2 OR status=?3 OR (SELECT count(*) FROM classical_lookups WHERE status=?3)<?4)
 		ORDER BY status IN (?5, ?6), album DESC, kind<>?7, kind<>?2, kind<>?8, mbid LIMIT 1`,
 		now.UnixMilli(), askCatalogue, statusWorking, maxLoading, statusOK, statusUnknown, askComposer, askWork).
 		Scan(&q.kind, &q.mbid, &q.status, &q.failures, &q.answer)
@@ -65,7 +65,9 @@ func (f *Finder) ask(ctx context.Context, q dueQuestion) error {
 		}
 	}
 	f.failures = 0
-	f.outdated.Store(true)
+	if q.kind != askRelease { // nothing else depends on who plays
+		f.outdated.Store(true)
+	}
 	return f.storeLookup(ctx, q, a.status, a.answer, a.retry)
 }
 
@@ -120,6 +122,12 @@ func (f *Finder) askShim(ctx context.Context, q dueQuestion) (answer, error) {
 	case askWork:
 		info, err := f.asker.WorkGetInfo(reqCtx, q.mbid)
 		a, err := checkLookup(info.Lookup, otherAge, err)
+		if a.status == statusOK && info.Composer.MBID == "" {
+			info.Composer, err = f.composerOfOriginal(reqCtx, info.Works)
+		}
+		if err != nil {
+			return a, err
+		}
 		if a.status == statusOK {
 			a.answer = info.Composer.MBID
 			a.store = func() error { return f.storeWorkInfo(ctx, q.mbid, info) }
@@ -137,6 +145,19 @@ func (f *Finder) askShim(ctx context.Context, q dueQuestion) (answer, error) {
 		}
 		return a, err
 	}
+}
+
+// composerOfOriginal is for arrangements that MusicBrainz names no composer for
+func (f *Finder) composerOfOriginal(ctx context.Context, works []lastfm.Composition) (lastfm.Composer, error) {
+	for _, w := range works {
+		if w.VariantOf == "" {
+			continue
+		}
+		original, err := f.asker.WorkGetInfo(ctx, w.VariantOf)
+		_, err = checkLookup(original.Lookup, 0, err)
+		return original.Composer, err
+	}
+	return lastfm.Composer{}, nil
 }
 
 func checkLookup(l lastfm.Lookup, age time.Duration, err error) (answer, error) {
