@@ -389,12 +389,33 @@ func TestArtists(t *testing.T) {
 	f.addSong(album, "b", "sonata", "W. A. Mozart")
 	f.addSong(album, "c", "nocturne", "Fryderyk Chopin=chopin-old")
 	f.addSong(album, "d", "nocturne", "Frédéric Chopin")
-	f.addSong(album, "e", "nocturne", "Various")
-	f.addSong(album, "f", "sonata", "Various")
+	f.addSong(album, "e", "nocturne", "Mozart / Chopin")
+	f.addSong(album, "f", "sonata", "Mozart / Chopin")
+	f.addSong(album, "g", "nocturne", "Anonymous")
 	f.works["nocturne"] = lastfm.Compositions{Composer: lastfm.Composer{Named: lastfm.Named{MBID: "chopin"}}, Works: []lastfm.Composition{composition(piece, "nocturne", "", 0)}}
 	f.run()
 	require.Equal(t, []string{"Mozart|Mozart", "Mozart|W. A. Mozart", "Fryderyk Chopin|Fryderyk Chopin", "Fryderyk Chopin|Frédéric Chopin"},
 		f.rows(`SELECT composers.name, artists.name FROM composer_artists JOIN composers ON composers.id=composer_id JOIN artists ON artists.id=artist_id ORDER BY artist_id`))
+}
+
+func TestHasName(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		artist, name, sortName string
+		want                   bool
+	}{
+		{"Frédéric Chopin", "Fryderyk Chopin", "Chopin, Fryderyk", true},
+		{"Fryderyk Chopin, Serge Gainsbourg", "Fryderyk Chopin", "Chopin, Fryderyk", true},
+		{"Camille Saint-Saens", "Camille Saint‐Saëns", "Saint‐Saëns, Camille", true},
+		{"Béla Bartók", "Bartók Béla", "Bartók, Béla", true},
+		{"Tchaikovsky", "Пётр Ильич Чайковский", "Tchaikovsky, Pyotr Ilyich", true},
+		{"П. И. Чайковский", "Пётр Ильич Чайковский", "Tchaikovsky, Pyotr Ilyich", true},
+		{"Max Richter", "Max Richter", "", true},
+		{"Anonymous", "Fryderyk Chopin", "Chopin, Fryderyk", false},
+		{"Johann Mayer", "Johann Sebastian Bach", "Bach, Johann Sebastian", false},
+	} {
+		require.Equal(t, c.want, hasName(c.artist, c.name, c.sortName), c.artist)
+	}
 }
 
 func TestWhoIsClassical(t *testing.T) {

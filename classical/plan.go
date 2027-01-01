@@ -8,6 +8,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+
+	"github.com/rainycape/unidecode"
 
 	"go.senan.xyz/gonic/db"
 )
@@ -48,6 +51,7 @@ type question struct {
 
 type planComposer struct {
 	id              int
+	name, sortName  string
 	verdict         string
 	manual          sql.NullBool
 	automatic       bool // without what an admin says
@@ -159,8 +163,8 @@ func (f *Finder) loadPlanner(ctx context.Context) (*planner, error) {
 		return nil, fmt.Errorf("get artists: %w", err)
 	}
 	var c planComposer
-	if err := each(ctx, tx, `SELECT id, mbid, verdict, manual, automatic, classical FROM composers`, nil,
-		[]any{&c.id, &mbid, &c.verdict, &c.manual, &c.was.automatic, &c.was.classical}, func() { p.composers[mbid], p.mbids[c.id] = new(c), mbid }); err != nil {
+	if err := each(ctx, tx, `SELECT id, mbid, name, sort_name, verdict, manual, automatic, classical FROM composers`, nil,
+		[]any{&c.id, &mbid, &c.name, &c.sortName, &c.verdict, &c.manual, &c.was.automatic, &c.was.classical}, func() { p.composers[mbid], p.mbids[c.id] = new(c), mbid }); err != nil {
 		return nil, fmt.Errorf("get composers: %w", err)
 	}
 	var q question
@@ -395,7 +399,8 @@ func (p *planner) storeComposers(ctx context.Context, tx *sql.Tx) error {
 }
 
 // composerArtists returns which artist is which composer. those without an MBID are the composer whose pieces
-// they are credited for, if it is always the same one. songs with several composers don't tell who is who
+// they are credited for, if it is always the same one. songs with several composers don't tell who is who. the
+// name has to fit, as there are also some like "Anonymous"
 func (p *planner) composerArtists() map[int]int {
 	ret := map[int]int{}
 	for mbid, artist := range p.artists {
@@ -410,7 +415,8 @@ func (p *planner) composerArtists() map[int]int {
 		}
 		artist := t.composers[0].id
 		for _, w := range t.works {
-			if w.pieceComposer == 0 {
+			c := p.composers[p.mbids[w.pieceComposer]]
+			if c == nil || !hasName(t.composers[0].name, c.name, c.sortName) {
 				continue
 			}
 			if id, ok := ret[artist]; ok && id != w.pieceComposer {
@@ -422,4 +428,18 @@ func (p *planner) composerArtists() map[int]int {
 	}
 	maps.DeleteFunc(ret, func(_, id int) bool { return id == several })
 	return ret
+}
+
+// hasName returns whether an artist has the family name of a composer, in any spelling of the rest: "Chopin,
+// Fryderyk" and "Frédéric Chopin"
+func hasName(artist, name, sortName string) bool {
+	words := func(s string) []string {
+		return strings.FieldsFunc(strings.ToLower(unidecode.Unidecode(s)), func(r rune) bool { return !unicode.IsLetter(r) })
+	}
+	family, _, _ := strings.Cut(sortName, ",")
+	names := words(family)
+	if all := words(name); len(all) > 0 { // the sort name can be in another script
+		names = append(names, all[len(all)-1])
+	}
+	return slices.ContainsFunc(words(artist), func(word string) bool { return slices.Contains(names, word) })
 }
