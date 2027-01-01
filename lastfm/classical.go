@@ -177,7 +177,7 @@ func (c *Client) WorkGetInfo(ctx context.Context, mbid string) (Compositions, er
 }
 
 func (c *Client) WorkGetDescription(ctx context.Context, mbid string) (WorkDescription, error) {
-	resp, err := c.askShim(ctx, "work.getDescription", url.Values{"mbid": {mbid}})
+	resp, err := c.askShimNow(ctx, "work.getDescription", url.Values{"mbid": {mbid}})
 	return resp.Description, err
 }
 
@@ -188,7 +188,7 @@ const maxIncipits = 100
 func (c *Client) WorkGetIncipits(ctx context.Context, mbids []string) ([]Incipit, error) {
 	var ret []Incipit
 	for some := range slices.Chunk(mbids, maxIncipits) {
-		resp, err := c.askShim(ctx, "work.getIncipits", url.Values{"mbid": {strings.Join(some, ",")}})
+		resp, err := c.askShimNow(ctx, "work.getIncipits", url.Values{"mbid": {strings.Join(some, ",")}})
 		if err != nil {
 			return nil, err
 		}
@@ -204,13 +204,21 @@ func (c *Client) AlbumGetPerformers(ctx context.Context, mbid string) (Performer
 }
 
 func (c *Client) askShim(ctx context.Context, method string, params url.Values) (LastFM, error) {
+	if err := c.Limiter.Wait(ctx); err != nil {
+		return LastFM{}, fmt.Errorf("rate limit: %w", err)
+	}
+	return c.askShimNow(ctx, method, params)
+}
+
+// askShimNow is for what someone is waiting for. the rate limit is for Last.fm, and work in the background uses it up
+func (c *Client) askShimNow(ctx context.Context, method string, params url.Values) (LastFM, error) {
 	apiKey, _, _, err := c.settings()
 	if err != nil {
 		return LastFM{}, fmt.Errorf("get settings: %w", err)
 	}
 	params.Set("method", method)
 	params.Set("api_key", apiKey)
-	resp, err := c.makeRequestContext(ctx, http.MethodGet, params)
+	resp, err := c.send(ctx, http.MethodGet, params)
 	if err != nil {
 		return LastFM{}, fmt.Errorf("make request: %w", err)
 	}

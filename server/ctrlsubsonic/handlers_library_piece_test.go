@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/time/rate"
 
 	"go.senan.xyz/gonic/lastfm"
 )
@@ -36,6 +37,7 @@ func TestPieces(t *testing.T) {
 	defer shim.Close()
 	f.contr.lastFMClient = lastfm.NewClient("", func() (string, string, string, error) { return "key", "", "", nil })
 	f.contr.lastFMClient.BaseURL = shim.URL
+	f.contr.lastFMClient.Limiter = rate.NewLimiter(0, 0) // these don't wait for what runs in the background
 
 	for _, stmt := range []string{
 		`INSERT INTO composers (id, mbid, name, sort_name, born, died, verdict, classical) VALUES (1, 'c', 'Composer', '', '', '', 'yes', true)`,

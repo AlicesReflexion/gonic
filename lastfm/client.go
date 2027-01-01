@@ -453,6 +453,13 @@ func (c *Client) makeRequest(method string, params url.Values) (LastFM, error) {
 }
 
 func (c *Client) makeRequestContext(ctx context.Context, method string, params url.Values) (LastFM, error) {
+	if err := c.Limiter.Wait(ctx); err != nil {
+		return LastFM{}, fmt.Errorf("rate limit: %w", err)
+	}
+	return c.send(ctx, method, params)
+}
+
+func (c *Client) send(ctx context.Context, method string, params url.Values) (LastFM, error) {
 	endpoint := c.BaseURL
 	if endpoint == "" {
 		endpoint = BaseURL
@@ -464,10 +471,6 @@ func (c *Client) makeRequestContext(ctx context.Context, method string, params u
 
 	req.URL.RawQuery = params.Encode()
 	req.Header.Set("User-Agent", c.userAgent)
-
-	if err := c.Limiter.Wait(req.Context()); err != nil {
-		return LastFM{}, fmt.Errorf("rate limit: %w", err)
-	}
 
 	resp, err := c.httpClient.Do(req)
 	if urlErr := (*url.Error)(nil); errors.As(err, &urlErr) {
