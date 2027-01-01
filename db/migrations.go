@@ -121,6 +121,7 @@ func (db *DB) Migrate(ctx MigrationContext) error {
 		construct(ctx, "202612291300", migrateManualGenres),
 		construct(ctx, "202701011200", migrateClassical),
 		construct(ctx, "202701011300", migrateIncipits),
+		construct(ctx, "202701011400", migrateWorkDescriptions),
 	}
 
 	return gormigrate.

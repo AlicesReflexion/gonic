@@ -101,6 +101,14 @@ func migrateIncipits(tx *gorm.DB, _ MigrationContext) error {
 	)`).Error
 }
 
+// migrateWorkDescriptions adds what getPieceDescription answered, as JSON. updated is when, in unix milliseconds
+func migrateWorkDescriptions(tx *gorm.DB, _ MigrationContext) error {
+	return tx.Exec(`CREATE TABLE work_descriptions (
+		work_id INTEGER PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE,
+		updated INTEGER NOT NULL, answer TEXT NOT NULL
+	)`).Error
+}
+
 // classicalTriggers note changes for package library, see migrateLibraryChanges
 func classicalTriggers() []string {
 	// a trigger says what to mark for a row, which is NEW or OLD

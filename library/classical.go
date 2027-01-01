@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.senan.xyz/gonic/db"
 )
@@ -252,18 +253,37 @@ func pieceWorks(ctx context.Context, q querier, pieceKey int) ([]int, error) {
 	return keys, res.Err()
 }
 
-// WorkMBID returns how MusicBrainz calls a piece or movement
-func (l *Library) WorkMBID(ctx context.Context, id string) (string, error) {
-	key, err := parseWorkID(id)
+// Description is what is known about a piece or movement from an article
+type Description struct {
+	MBID    string    // of the work
+	Answer  []byte    // of the last time someone wanted to know, as JSON. nil if nobody did yet
+	Updated time.Time // when that was
+}
+
+func (l *Library) Description(ctx context.Context, pieceID string) (*Description, error) {
+	key, err := parseWorkID(pieceID)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	var mbid string
-	err = l.db.QueryRowContext(ctx, `SELECT mbid FROM works WHERE id=?`, key).Scan(&mbid)
+	var d Description
+	var updated int64
+	err = l.db.QueryRowContext(ctx, `SELECT mbid, answer, coalesce(updated, 0) FROM works LEFT JOIN work_descriptions ON work_id=id WHERE id=?`, key).
+		Scan(&d.MBID, &d.Answer, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
+		return nil, ErrNotFound
 	}
-	return mbid, err
+	d.Updated = time.UnixMilli(updated)
+	return &d, err
+}
+
+// StoreDescription stores an answer for Description
+func (l *Library) StoreDescription(ctx context.Context, pieceID string, answer []byte) error {
+	key, err := parseWorkID(pieceID)
+	if err != nil {
+		return err
+	}
+	_, err = l.db.ExecContext(ctx, `INSERT OR REPLACE INTO work_descriptions (work_id, updated, answer) VALUES (?, ?, ?)`, key, time.Now().UnixMilli(), string(answer))
+	return err
 }
 
 func parseWorkID(id string) (int, error) {

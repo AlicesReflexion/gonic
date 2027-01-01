@@ -246,7 +246,7 @@ These are for one piece at a time, where the library would get too big. Servers 
 }}}
 ```
 
-`getPieceDescription?id=wo-118` has the introduction of an article. It can take some seconds the first time.
+`getPieceDescription?id=wo-118` has the introduction of an article. It can take some seconds the first time, then it is stored for 30 days.
 
 ```json
 {

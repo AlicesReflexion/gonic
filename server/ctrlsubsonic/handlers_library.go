@@ -7,10 +7,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"strconv"
+	"time"
 
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/library"
@@ -76,28 +78,62 @@ func (c *Controller) ServeGetPieceMovements(w http.ResponseWriter, r *http.Reque
 	return servePiece(w, r, c.library.Movements)
 }
 
-// ServeGetPieceDescription sends the introduction of an article on a piece
+// like those of albums and artists
+const keepPieceDescription = 30 * 24 * time.Hour
+
+// ServeGetPieceDescription sends the introduction of an article on a piece. it is looked up the first time someone
+// wants it, and again once it is old. the old one is good enough if that fails
 func (c *Controller) ServeGetPieceDescription(w http.ResponseWriter, r *http.Request) *spec.Response {
 	return servePiece(w, r, func(ctx context.Context, id string) ([]byte, error) {
-		mbid, err := c.library.WorkMBID(ctx, id)
+		stored, err := c.library.Description(ctx, id)
 		if err != nil {
 			return nil, err
 		}
-		d, err := c.lastFMClient.WorkGetDescription(ctx, mbid)
+		if stored.Answer != nil && time.Since(stored.Updated) < keepPieceDescription {
+			return stored.Answer, nil
+		}
+		answer, err := c.lookUpPieceDescription(ctx, id, stored.MBID)
+		if stored.Answer != nil && (err != nil || answer.Status != "ok") {
+			return stored.Answer, nil
+		}
 		if err != nil {
 			return nil, err
 		}
-		return json.Marshal(struct {
-			Status     string `json:"status"`
-			RetryAfter int    `json:"retryAfter,omitempty"`
-			Text       string `json:"text,omitempty"`
-			Title      string `json:"title,omitempty"`
-			URL        string `json:"url,omitempty"`
-			Source     string `json:"source,omitempty"`
-			License    string `json:"license,omitempty"`
-			About      string `json:"about,omitempty"`
-		}{cmp.Or(d.Status, "ok"), d.RetryAfter, d.Text, d.Title, d.URL, d.Source, d.License, d.Work.Name})
+		return json.Marshal(answer)
 	})
+}
+
+type pieceDescription struct {
+	Status     string `json:"status"`
+	RetryAfter int    `json:"retryAfter,omitempty"`
+	Text       string `json:"text,omitempty"`
+	Title      string `json:"title,omitempty"`
+	URL        string `json:"url,omitempty"`
+	Source     string `json:"source,omitempty"`
+	License    string `json:"license,omitempty"`
+	About      string `json:"about,omitempty"`
+}
+
+// lookUpPieceDescription goes on if the user doesn't wait for it, so that it is there the next time
+func (c *Controller) lookUpPieceDescription(ctx context.Context, id, mbid string) (*pieceDescription, error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+	defer cancel()
+	d, err := c.lastFMClient.WorkGetDescription(ctx, mbid)
+	if err != nil {
+		return nil, err
+	}
+	answer := &pieceDescription{cmp.Or(d.Status, "ok"), d.RetryAfter, d.Text, d.Title, d.URL, d.Source, d.License, d.Work.Name}
+	if answer.Status != "ok" {
+		return answer, nil
+	}
+	data, err := json.Marshal(answer)
+	if err != nil {
+		return nil, fmt.Errorf("encode description: %w", err)
+	}
+	if err := c.library.StoreDescription(ctx, id, data); err != nil {
+		log.Printf("error storing description of %s: %v", id, err)
+	}
+	return answer, nil
 }
 
 // ServeGetPieceIncipits sends the opening bars of a piece and its movements

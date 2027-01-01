@@ -1,6 +1,7 @@
 package ctrlsubsonic
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -18,8 +19,11 @@ func TestPieces(t *testing.T) {
 	t.Parallel()
 
 	f := newFixture(t)
+	var asked int
+	status := "ok"
 	shim := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if mbid := r.URL.Query().Get("mbid"); mbid != "sonata" {
+		asked++
+		if mbid := r.URL.Query().Get("mbid"); mbid != "sonata" || status != "ok" {
 			_, _ = io.WriteString(w, `<lfm status="ok"><description status="failed" retryafter="60"/></lfm>`)
 			return
 		}
@@ -54,10 +58,40 @@ func TestPieces(t *testing.T) {
 	movements := get(f.contr.ServeGetPieceMovements, url.Values{"id": {"wo-1"}})["tables"].(map[string]any)["movements"].(map[string]any)
 	require.Equal(t, []any{"wo-2", "wo-3"}, movements["id"])
 	require.Equal(t, []any{"largo", "presto"}, movements["title"])
-	require.Equal(t, map[string]any{"status": "ok", "text": "A sonata", "url": "https://example.com", "about": "Sonata"},
-		get(f.contr.ServeGetPieceDescription, url.Values{"id": {"wo-1"}}))
-	require.Equal(t, map[string]any{"status": "failed", "retryAfter": 60.},
-		get(f.contr.ServeGetPieceDescription, url.Values{"id": {"wo-2"}}))
+
+	// descriptions are stored, but not failures
+	sonata := map[string]any{"status": "ok", "text": "A sonata", "url": "https://example.com", "about": "Sonata"}
+	for range 2 {
+		require.Equal(t, sonata, get(f.contr.ServeGetPieceDescription, url.Values{"id": {"wo-1"}}))
+	}
+	require.Equal(t, 1, asked)
+	for range 2 {
+		require.Equal(t, map[string]any{"status": "failed", "retryAfter": 60.}, get(f.contr.ServeGetPieceDescription, url.Values{"id": {"wo-2"}}))
+	}
+	require.Equal(t, 3, asked)
+	// old ones are looked up again, and are still there if that fails
+	expire := func() {
+		t.Helper()
+		require.NoError(t, f.dbc.Exec(`UPDATE work_descriptions SET updated=updated-?, answer=replace(answer, 'A sonata', 'Old')`, keepPieceDescription.Milliseconds()).Error)
+	}
+	expire()
+	status = "failed"
+	require.Equal(t, "Old", get(f.contr.ServeGetPieceDescription, url.Values{"id": {"wo-1"}})["text"])
+	require.Equal(t, 4, asked)
+	status = "ok"
+	for range 2 {
+		require.Equal(t, sonata, get(f.contr.ServeGetPieceDescription, url.Values{"id": {"wo-1"}}))
+	}
+	require.Equal(t, 5, asked)
+	// also if the user doesn't wait for it
+	expire()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := f.contr.lookUpPieceDescription(ctx, "wo-1", "sonata")
+	require.NoError(t, err)
+	require.Equal(t, sonata, get(f.contr.ServeGetPieceDescription, url.Values{"id": {"wo-1"}}))
+	require.Equal(t, 6, asked)
+
 	require.Equal(t, map[string]any{"incipits": []any{
 		map[string]any{"id": "wo-1", "status": "ok", "format": "pae", "notation": "@clef:C-1\n@data:4C", "voice": "vl 1", "isOther": true,
 			"source": "RISM", "url": "https://example.com", "license": "CC BY 3.0"},
@@ -67,5 +101,6 @@ func TestPieces(t *testing.T) {
 	for _, query := range []url.Values{{"id": {"wo-4"}}, {"id": {"tr-1"}}, {}} {
 		require.Contains(t, get(f.contr.ServeGetPieceMovements, query), "subsonic-response")
 		require.Contains(t, get(f.contr.ServeGetPieceIncipits, query), "subsonic-response")
+		require.Contains(t, get(f.contr.ServeGetPieceDescription, query), "subsonic-response")
 	}
 }
