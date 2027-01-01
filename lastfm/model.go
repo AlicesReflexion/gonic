@@ -17,6 +17,11 @@ type (
 		User           User           `xml:"user"`
 		Scrobbles      Scrobbles      `xml:"scrobbles"`
 		Relations      Relations      `xml:"relations"`
+
+		Composer    ComposerInfo    `xml:"composer"`
+		Works       Compositions    `xml:"works"`
+		Description WorkDescription `xml:"description"`
+		Performers  Performers      `xml:"performers"`
 	}
 
 	Scrobbles struct {

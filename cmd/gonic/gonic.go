@@ -31,6 +31,7 @@ import (
 
 	"go.senan.xyz/gonic"
 	"go.senan.xyz/gonic/cache"
+	"go.senan.xyz/gonic/classical"
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/deps"
 	"go.senan.xyz/gonic/handlerutil"
@@ -297,6 +298,7 @@ func main() {
 	}
 
 	songRelations := relations.New(dbc, lastfmClient, scannr.IsScanning)
+	classicalPieces := classical.New(dbc, lastfmClient, songRelations, scannr.IsScanning)
 
 	userCache := db.NewUserCache(dbc, 30*time.Second)
 
@@ -520,6 +522,11 @@ func main() {
 	errgrp.Go(func() error {
 		defer logJob("find song relations")()
 		return songRelations.Run(ctx)
+	})
+
+	errgrp.Go(func() error {
+		defer logJob("find classical pieces")()
+		return classicalPieces.Run(ctx)
 	})
 
 	errgrp.Go(func() error {

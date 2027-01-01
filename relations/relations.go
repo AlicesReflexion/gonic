@@ -58,6 +58,7 @@ type Finder struct {
 	isScanning func() bool
 	sources    []*source
 	unlinked   atomic.Bool // there can be answers that updateLinks hasn't seen
+	answers    atomic.Int64
 	linkedScan string      // time of the last scan that updateLinks has seen
 }
 
@@ -87,6 +88,11 @@ func (f *Finder) Start() error {
 func (f *Finder) IsStarted() (bool, error) {
 	setting, err := f.dbc.GetSetting(db.SongRelations)
 	return setting != "", err
+}
+
+// Answers goes up with each answer since the start, so others can tell when there are new ones
+func (f *Finder) Answers() int64 {
+	return f.answers.Load()
 }
 
 // Run asks about songs until ctx is done
@@ -173,13 +179,23 @@ type song struct {
 // them. then the newest albums, so that new music doesn't have to wait for all of the old. songs of
 // one album follow each other, because MusicBrainz answers for all of them at once
 func (s *source) nextSongs(ctx context.Context, now time.Time) ([]song, error) {
+	if s.name == MusicBrainz {
+		// package classical waits for these, and they are few
+		if songs, err := s.nextSongsOf(ctx, now, `album_id IN (`+db.ClassicalAlbums+`)`); len(songs) > 0 || err != nil {
+			return songs, err
+		}
+	}
+	return s.nextSongsOf(ctx, now, `true`)
+}
+
+func (s *source) nextSongsOf(ctx context.Context, now time.Time, where string) ([]song, error) {
 	res, err := s.db.QueryContext(ctx, `
 		WITH due AS (
-			SELECT * FROM (SELECT track_id, failures, 0 AS new FROM song_lookups
-				WHERE source=?1 AND retry<=?2 ORDER BY retry LIMIT ?3)
+			SELECT * FROM (SELECT track_id, failures, 0 AS new FROM song_lookups JOIN tracks ON tracks.id=track_id
+				WHERE source=?1 AND retry<=?2 AND `+where+` ORDER BY retry LIMIT ?3)
 			UNION ALL
 			SELECT * FROM (SELECT id, 0, 1 FROM tracks
-				WHERE NOT EXISTS (SELECT 1 FROM song_lookups WHERE source=?1 AND track_id=tracks.id)
+				WHERE NOT EXISTS (SELECT 1 FROM song_lookups WHERE source=?1 AND track_id=tracks.id) AND `+where+`
 				ORDER BY album_id DESC, id LIMIT ?3)
 		)
 		SELECT tracks.id, coalesce(tag_track_artist, ''), coalesce(tracks.tag_title, ''), coalesce(tracks.tag_brainz_id, ''),
@@ -304,5 +320,6 @@ func (s *source) store(ctx context.Context, song song, answer lastfm.Relations, 
 		return fmt.Errorf("commit: %w", err)
 	}
 	s.unlinked.Store(true)
+	s.answers.Add(1)
 	return nil
 }

@@ -800,3 +800,77 @@ func TestTrackGetRelations(t *testing.T) {
 		Sources: []lastfm.RelationSource{{Name: "musicbrainz", Status: "ok"}, {Name: "genius", Status: "failed", RetryAfter: 51840}},
 	}, relations)
 }
+
+func TestClassical(t *testing.T) {
+	t.Parallel()
+
+	var query url.Values
+	var body string
+	client := lastfm.NewClientCustom("agent", mockclient.New(t, func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.Query()
+		fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?><lfm status="ok">%s</lfm>`, body)
+	}), func() (string, string, string, error) { return "key", "", "", nil })
+
+	body = `<composer mbid="new" status="ok" incomplete="wikidata"><mbid>new</mbid><name>Erik Satie</name><sortname>Satie, Erik</sortname><born>1866-05-17</born>
+		<classical>yes</classical><sign>tags</sign><sign>wikidata</sign><works><total>705</total></works><tag><name>classical</name><count>4</count></tag></composer>`
+	info, err := client.ComposerGetInfo(t.Context(), "old")
+	require.NoError(t, err)
+	require.Equal(t, url.Values{"method": {"composer.getInfo"}, "api_key": {"key"}, "mbid": {"old"}}, query)
+	require.Equal(t, lastfm.ComposerInfo{
+		Lookup: lastfm.Lookup{Current: "new", Status: "ok", Incomplete: "wikidata"}, Named: lastfm.Named{MBID: "new", Name: "Erik Satie"},
+		SortName: "Satie, Erik", Born: "1866-05-17", Classical: "yes", Signs: []string{"tags", "wikidata"},
+	}, info)
+
+	body = `<works mbid="a" status="ok" page="2" perPage="500" totalPages="2" total="715" updated="1798795818">
+		<composer><mbid>a</mbid><name>Fryderyk Chopin</name><died>1849-10-17</died><begin>1817</begin><end>1849</end><period>Romantic music</period></composer>
+		<work><mbid>b</mbid><name>Sonata no. 2</name><kind>piece</kind><set>Piano Sonata</set><number>2</number><key>B-flat minor</key>
+			<numbers><catalogue>Opus</catalogue><number>op. 35</number></numbers><numbers><catalogue>Brown</catalogue><number>B. 114</number></numbers>
+			<scoring>piano</scoring><begin>1839</begin><sources><key>musicbrainz</key><year>wikidata</year></sources><listed>1</listed></work>
+		<work><mbid>c</mbid><name>Sonata no. 2: I. Grave</name><kind>movement</kind><parent>b</parent><position>1</position><numeral>I</numeral><part>Grave</part>
+			<variant>arrangement</variant><variantof>d</variantof><arrangers><mbid>e</mbid><name>Someone</name></arrangers><status>fragment</status></work></works>`
+	works, err := client.ComposerGetWorks(t.Context(), "a", 2)
+	require.NoError(t, err)
+	require.Equal(t, url.Values{"method": {"composer.getWorks"}, "api_key": {"key"}, "mbid": {"a"}, "page": {"2"}}, query)
+	require.Equal(t, lastfm.Compositions{
+		Lookup: lastfm.Lookup{Current: "a", Status: "ok"}, Total: 715, TotalPages: 2, Updated: 1798795818,
+		Composer: lastfm.Composer{Named: lastfm.Named{MBID: "a", Name: "Fryderyk Chopin"}, Died: "1849-10-17", Begin: 1817, End: 1849, Periods: []string{"Romantic music"}},
+		Works: []lastfm.Composition{
+			{
+				Named: lastfm.Named{MBID: "b", Name: "Sonata no. 2"}, Kind: "piece", Set: "Piano Sonata", Number: "2", Key: "B-flat minor",
+				Numbers: []lastfm.CatalogueNumber{{Catalogue: "Opus", Number: "op. 35"}, {Catalogue: "Brown", Number: "B. 114"}},
+				Scoring: []string{"piano"}, Begin: 1839, Sources: lastfm.Sources{Key: "musicbrainz", Year: "wikidata"}, Listed: true,
+			},
+			{
+				Named: lastfm.Named{MBID: "c", Name: "Sonata no. 2: I. Grave"}, Kind: "movement", Parent: "b", Position: 1, Numeral: "I", Part: "Grave",
+				Variant: "arrangement", VariantOf: "d", Arrangers: []lastfm.Named{{MBID: "e", Name: "Someone"}}, Status: []string{"fragment"},
+			},
+		},
+	}, works)
+
+	body = `<works mbid="a" status="working" retryafter="84" done="600" total="8441"></works>`
+	works, err = client.WorkGetInfo(t.Context(), "a")
+	require.NoError(t, err)
+	require.Equal(t, "work.getInfo", query.Get("method"))
+	require.Equal(t, lastfm.Compositions{Lookup: lastfm.Lookup{Current: "a", Status: "working", RetryAfter: 84}, Done: 600, Total: 8441}, works)
+
+	body = `<description mbid="a" status="ok"><text>A set of three nocturnes</text><title>Nocturnes, Op. 9 (Chopin)</title><url>https://example.com</url>
+		<source>wikipedia</source><license>CC BY-SA 4.0</license><work><mbid>b</mbid><name>Nocturnes, op. 9</name></work></description>`
+	description, err := client.WorkGetDescription(t.Context(), "a")
+	require.NoError(t, err)
+	require.Equal(t, "work.getDescription", query.Get("method"))
+	require.Equal(t, lastfm.WorkDescription{
+		Lookup: lastfm.Lookup{Current: "a", Status: "ok"}, Text: "A set of three nocturnes", Title: "Nocturnes, Op. 9 (Chopin)", URL: "https://example.com",
+		Source: "wikipedia", License: "CC BY-SA 4.0", Work: lastfm.Named{MBID: "b", Name: "Nocturnes, op. 9"},
+	}, description)
+
+	body = `<performers mbid="a" status="ok"><recording><mbid>b</mbid><name>Requiem</name>
+		<performer><mbid>c</mbid><name>José van Dam</name><sortname>van Dam, José</sortname><role>voice</role><plays>bass</plays><solo>1</solo></performer>
+		<composer><mbid>d</mbid><name>Mozart</name></composer><begin>1975-09-27</begin><end>1975-09-28</end><place>Berlin</place></recording></performers>`
+	performers, err := client.AlbumGetPerformers(t.Context(), "a")
+	require.NoError(t, err)
+	require.Equal(t, "album.getPerformers", query.Get("method"))
+	require.Equal(t, []lastfm.Recording{{
+		Named: lastfm.Named{MBID: "b", Name: "Requiem"}, Begin: "1975-09-27", End: "1975-09-28", Place: "Berlin",
+		Performers: []lastfm.Performer{{Named: lastfm.Named{MBID: "c", Name: "José van Dam"}, SortName: "van Dam, José", Role: "voice", Plays: []string{"bass"}, Solo: true}},
+	}}, performers.Recordings)
+}

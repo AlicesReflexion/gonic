@@ -542,6 +542,9 @@ type TrackGenre struct {
 // GenreFromTags is the condition for rows of album_genres and track_genres that are from the tags of files
 const GenreFromTags = "NOT inherited AND (NOT manual OR tagged)"
 
+// ClassicalAlbums selects the albums with a genre of classical music
+const ClassicalAlbums = `SELECT DISTINCT album_id FROM album_genres JOIN genres ON genres.id=genre_id WHERE name LIKE '%classical%'`
+
 type TrackISRC struct {
 	ISRC    string `gorm:"not null; unique_index:idx_isrc_track" sql:"default: null;"`
 	TrackID int    `gorm:"not null; unique_index:idx_isrc_track" sql:"default: null; type:int REFERENCES tracks(id) ON DELETE CASCADE"`

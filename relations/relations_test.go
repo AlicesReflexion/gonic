@@ -270,3 +270,28 @@ func TestAlbumFails(t *testing.T) {
 	require.Len(t, asked, 8)
 	require.Equal(t, minPause, pause)
 }
+
+// package classical waits for the works of these songs, so they don't have to wait for all others
+func TestClassicalFirst(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	classical := f.addAlbum("classical")
+	sonata := f.addSong(classical, "pianist", "Sonata", "")
+	require.NoError(t, f.dbc.Exec(`INSERT INTO genres (id, name) VALUES (1, 'Classical')`).Error)
+	require.NoError(t, f.dbc.Exec(`INSERT INTO album_genres (album_id, genre_id) VALUES (?, 1)`, classical.ID).Error)
+	other := f.addSong(f.addAlbum("other"), "band", "Song", "")
+
+	next := func(s *source) []int {
+		songs, err := s.nextSongs(t.Context(), time.Now())
+		require.NoError(t, err)
+		var ids []int
+		for _, song := range songs {
+			ids = append(ids, song.id)
+		}
+		return ids
+	}
+	require.Equal(t, []int{sonata.ID}, next(f.sources[0]))
+	require.Equal(t, []int{other.ID, sonata.ID}, next(f.sources[1]))
+	require.NoError(t, f.dbc.Exec(`INSERT INTO song_lookups (source, track_id, status) VALUES (?, ?, 'ok')`, MusicBrainz, sonata.ID).Error)
+	require.Equal(t, []int{other.ID}, next(f.sources[0]))
+}
