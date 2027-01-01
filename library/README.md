@@ -17,6 +17,7 @@ All addresses take the usual Subsonic parameters (`u`, `c`, and `p` or `t` and `
 | `/rest/librarySocket`                 | a websocket                                                 |
 | `/rest/getPieceMovements?id=<wo-…>`   | the movements of a classical piece                          |
 | `/rest/getPieceDescription?id=<wo-…>` | what Wikipedia says about a classical piece                 |
+| `/rest/getPieceIncipits?id=<wo-…>`    | the opening bars of a classical piece and its movements     |
 
 ## the file
 
@@ -258,6 +259,22 @@ These are for one piece at a time, where the library would get too big. Servers 
 ```
 
 `about` is what the article is about, which can be the collection that the piece is in. Without `text` there is no article. If `status` is `working` or `failed`, ask again after `retryAfter` seconds.
+
+`getPieceIncipits?id=wo-118` has the opening bars, for [Verovio](https://www.verovio.org) to draw. First those of the piece, then those of its movements, in the order of `getPieceMovements`. Often only the movements have some, or only the piece.
+
+```json
+{"incipits": [
+  {"id": "wo-118", "status": "ok", "format": "pae", "voice": "pf",
+   "notation": "@clef:G-2\n@keysig:bBEA\n@timesig:12/8\n@data:'8B/''4.G+8{GFG}4.F4E'8B/''4G8C'''4C''8G4.B4A8G/4.F4G8D4.E4.C/",
+   "source": "RISM", "url": "https://rism.online/sources/1001126731", "license": "CC BY 3.0"}
+]}
+```
+
+- `status` is `ok`, `none` if there are no opening bars, or `unknown` if nobody looked for them yet. Only `ok` has the rest.
+- `format` is `pae` (Plaine & Easie, about 100 characters) or `mei` (some kilobytes).
+- `voice` is only there if it isn't the whole score: "vl 1", "S", "pf".
+- `isOther` is true if they are those of another version of the piece, which can be in another key.
+- Show `source`, `url` and `license` next to them. Most licenses ask for that, and some don't allow commercial use.
 
 ## revisions
 

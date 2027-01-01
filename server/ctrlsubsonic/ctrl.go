@@ -179,6 +179,7 @@ func New(dbc *db.DB, userCache *db.UserCache, scannr *scanner.Scanner, scanNonAd
 	c.Handle("/librarySocket", chainRaw(respRaw(c.ServeLibrarySocket)))
 	c.Handle("/getPieceMovements", chainRaw(respRaw(c.ServeGetPieceMovements)))
 	c.Handle("/getPieceDescription", chainRaw(respRaw(c.ServeGetPieceDescription)))
+	c.Handle("/getPieceIncipits", chainRaw(respRaw(c.ServeGetPieceIncipits)))
 
 	// browse by tag
 	c.Handle("/getAlbum", chain(resp(c.ServeGetAlbum)))

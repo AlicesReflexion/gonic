@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
+	"strings"
 )
 
 // what the shim knows about classical music. none of this is a method of Last.fm
@@ -118,6 +120,20 @@ type (
 		Work    Named  `xml:"work"` // what it is about, which can be something that the work is a part of
 	}
 
+	// Incipit has the opening bars of a work. Status is "ok", "none" if there aren't any, or "unknown" if nobody
+	// looked for them
+	Incipit struct {
+		MBID     string `xml:"mbid"`
+		Status   string `xml:"status"`
+		Format   string `xml:"format"` // "pae" or "mei"
+		Notation string `xml:"notation"`
+		Voice    string `xml:"voice"` // empty if it is the whole score
+		Of       string `xml:"of"`    // if they are those of another version of the work
+		Source   string `xml:"source"`
+		URL      string `xml:"url"`
+		License  string `xml:"license"`
+	}
+
 	// Performers is the answer to album.getPerformers
 	Performers struct {
 		Lookup
@@ -163,6 +179,22 @@ func (c *Client) WorkGetInfo(ctx context.Context, mbid string) (Compositions, er
 func (c *Client) WorkGetDescription(ctx context.Context, mbid string) (WorkDescription, error) {
 	resp, err := c.askShim(ctx, "work.getDescription", url.Values{"mbid": {mbid}})
 	return resp.Description, err
+}
+
+// maxIncipits is how many works can be asked about at once
+const maxIncipits = 100
+
+// WorkGetIncipits returns the opening bars of each of these works
+func (c *Client) WorkGetIncipits(ctx context.Context, mbids []string) ([]Incipit, error) {
+	var ret []Incipit
+	for some := range slices.Chunk(mbids, maxIncipits) {
+		resp, err := c.askShim(ctx, "work.getIncipits", url.Values{"mbid": {strings.Join(some, ",")}})
+		if err != nil {
+			return nil, err
+		}
+		ret = append(ret, resp.Incipits...)
+	}
+	return ret, nil
 }
 
 // AlbumGetPerformers returns who plays on each recording of a release

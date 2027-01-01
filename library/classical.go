@@ -153,16 +153,9 @@ func (l *Library) Movements(ctx context.Context, pieceID string) ([]byte, error)
 	}
 	defer tx.Rollback() //nolint:errcheck
 
-	// other versions can have the same piece_id
-	keys, err := queryKeys(ctx, tx, `WITH RECURSIVE w (id, mbid, place) AS (
-			SELECT id, mbid, place FROM works WHERE id=?1 UNION
-			SELECT works.id, works.mbid, works.place FROM w JOIN works ON works.piece_id=?1 AND works.parent=w.mbid WHERE works.kind='movement'
-		) SELECT id FROM w ORDER BY `+byPlace, key)
+	keys, _, err := pieceWorks(ctx, tx, key)
 	if err != nil {
-		return nil, fmt.Errorf("find movements: %w", err)
-	}
-	if len(keys) == 0 {
-		return nil, ErrNotFound
+		return nil, err
 	}
 	t := movements()
 	bodies, err := t.load(ctx, tx, 0, keys)
@@ -180,6 +173,43 @@ func (l *Library) Movements(ctx context.Context, pieceID string) ([]byte, error)
 	rows.writeTo(&data)
 	data.WriteString(`}}`)
 	return data.Bytes(), nil
+}
+
+// PieceWorks returns a piece and its movements in their order, and how MusicBrainz calls each of them
+func (l *Library) PieceWorks(ctx context.Context, pieceID string) (ids, mbids []string, err error) {
+	key, err := parseWorkID(pieceID)
+	if err != nil {
+		return nil, nil, err
+	}
+	keys, mbids, err := pieceWorks(ctx, l.db, key)
+	for _, k := range keys {
+		ids = append(ids, "wo-"+strconv.Itoa(k))
+	}
+	return ids, mbids, err
+}
+
+// pieceWorks leaves out other versions, which can have the same piece_id
+func pieceWorks(ctx context.Context, q querier, pieceKey int) (keys []int, mbids []string, err error) {
+	res, err := q.QueryContext(ctx, `WITH RECURSIVE w (id, mbid, place) AS (
+			SELECT id, mbid, place FROM works WHERE id=?1 UNION
+			SELECT works.id, works.mbid, works.place FROM w JOIN works ON works.piece_id=?1 AND works.parent=w.mbid WHERE works.kind='movement'
+		) SELECT id, mbid FROM w ORDER BY `+byPlace, pieceKey)
+	if err != nil {
+		return nil, nil, fmt.Errorf("find movements: %w", err)
+	}
+	defer res.Close()
+	for res.Next() {
+		var key int
+		var mbid string
+		if err := res.Scan(&key, &mbid); err != nil {
+			return nil, nil, fmt.Errorf("scan movement: %w", err)
+		}
+		keys, mbids = append(keys, key), append(mbids, mbid)
+	}
+	if len(keys) == 0 && res.Err() == nil {
+		return nil, nil, ErrNotFound
+	}
+	return keys, mbids, res.Err()
 }
 
 // WorkMBID returns how MusicBrainz calls a piece or movement
@@ -203,21 +233,4 @@ func parseWorkID(id string) (int, error) {
 		return 0, ErrNotFound
 	}
 	return key, nil
-}
-
-func queryKeys(ctx context.Context, q querier, query string, args ...any) ([]int, error) {
-	res, err := q.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Close()
-	var ret []int
-	for res.Next() {
-		var key int
-		if err := res.Scan(&key); err != nil {
-			return nil, err
-		}
-		ret = append(ret, key)
-	}
-	return ret, res.Err()
 }
