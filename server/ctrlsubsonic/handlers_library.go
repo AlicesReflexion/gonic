@@ -114,10 +114,24 @@ type pieceDescription struct {
 	About      string `json:"about,omitempty"`
 }
 
-// lookUpPieceDescription goes on if the user doesn't wait for it, so that it is there the next time
+// lookUpPieceDescription goes on if the user doesn't wait for it, so that it is there the next time. if they come
+// back before that, they get the same one
 func (c *Controller) lookUpPieceDescription(ctx context.Context, id, mbid string) (*pieceDescription, error) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
-	defer cancel()
+	lookup := c.pieceLookup.DoChan(id, func() (any, error) {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+		defer cancel()
+		return c.askPieceDescription(ctx, id, mbid)
+	})
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case res := <-lookup:
+		answer, _ := res.Val.(*pieceDescription)
+		return answer, res.Err
+	}
+}
+
+func (c *Controller) askPieceDescription(ctx context.Context, id, mbid string) (*pieceDescription, error) {
 	d, err := c.lastFMClient.WorkGetDescription(ctx, mbid)
 	if err != nil {
 		return nil, err

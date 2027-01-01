@@ -93,6 +93,7 @@ type Controller struct {
 	resolveProxyPath ProxyPathResolver
 
 	coverRender singleflight.Group // keyed by cover cache path
+	pieceLookup singleflight.Group // keyed by work ID
 }
 
 func New(dbc *db.DB, userCache *db.UserCache, scannr *scanner.Scanner, scanNonAdmin bool, musicPaths []MusicPath, podcastsPath string, cacheAudioPath string, coverCache *cache.DirCache, jukebox *jukebox.Jukebox, playlistStore *playlist.Store, scrobblers []scrobble.Scrobbler, podcasts *podcast.Podcasts, transcoder transcode.Transcoder, lastFMClient *lastfm.Client, artistInfoCache *artistinfocache.ArtistInfoCache, albumInfoCache *albuminfocache.AlbumInfoCache, library *library.Library, tagReader tags.Reader, albumFileKey []byte, resolveProxyPath ProxyPathResolver) (*Controller, error) {

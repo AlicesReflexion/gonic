@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"golang.org/x/time/rate"
@@ -21,8 +22,11 @@ func TestPieces(t *testing.T) {
 	f := newFixture(t)
 	var asked int
 	status := "ok"
+	wait := make(chan struct{})
+	close(wait)
 	shim := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked++
+		<-wait
 		if mbid := r.URL.Query().Get("mbid"); mbid != "sonata" || status != "ok" {
 			_, _ = io.WriteString(w, `<lfm status="ok"><description status="failed" retryafter="60"/></lfm>`)
 			return
@@ -83,12 +87,14 @@ func TestPieces(t *testing.T) {
 		require.Equal(t, sonata, get(f.contr.ServeGetPieceDescription, url.Values{"id": {"wo-1"}}))
 	}
 	require.Equal(t, 5, asked)
-	// also if the user doesn't wait for it
+	// someone who leaves and comes back gets the same lookup
 	expire()
+	wait = make(chan struct{})
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	_, err := f.contr.lookUpPieceDescription(ctx, "wo-1", "sonata")
-	require.NoError(t, err)
+	require.ErrorIs(t, err, context.Canceled)
+	time.AfterFunc(50*time.Millisecond, func() { close(wait) })
 	require.Equal(t, sonata, get(f.contr.ServeGetPieceDescription, url.Values{"id": {"wo-1"}}))
 	require.Equal(t, 6, asked)
 
