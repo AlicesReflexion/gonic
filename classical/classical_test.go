@@ -563,6 +563,16 @@ func TestFailures(t *testing.T) {
 	require.Contains(t, retries(), "2|10")
 }
 
+func TestOriginalFails(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.addSong(f.addAlbum("album", "Classical"), "a", "nameless")
+	f.works["nameless"] = lastfm.Compositions{Works: []lastfm.Composition{variant(composition(piece, "nameless", "", 0), "arrangement", "original")}}
+	f.works["original"] = lastfm.Compositions{Lookup: lastfm.Lookup{Status: statusFailed, RetryAfter: 120}}
+	require.Equal(t, []string{"work nameless", "work original"}, f.run())
+	require.Equal(t, []string{"failed|2"}, f.rows(`SELECT status, round((retry-unixepoch('subsec')*1000)/60000.0) FROM classical_lookups`))
+}
+
 func TestLooksClassical(t *testing.T) {
 	t.Parallel()
 	for _, title := range []string{

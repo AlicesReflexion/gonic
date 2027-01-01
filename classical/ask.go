@@ -123,10 +123,10 @@ func (f *Finder) askShim(ctx context.Context, q dueQuestion) (answer, error) {
 		info, err := f.asker.WorkGetInfo(reqCtx, q.mbid)
 		a, err := checkLookup(info.Lookup, otherAge, err)
 		if a.status == statusOK && info.Composer.MBID == "" {
-			info.Composer, err = f.composerOfOriginal(reqCtx, info.Works)
-		}
-		if err != nil {
-			return a, err
+			var original answer
+			if info.Composer, original, err = f.composerOfOriginal(reqCtx, info.Works); err != nil {
+				return original, err
+			}
 		}
 		if a.status == statusOK {
 			a.answer = info.Composer.MBID
@@ -148,16 +148,16 @@ func (f *Finder) askShim(ctx context.Context, q dueQuestion) (answer, error) {
 }
 
 // composerOfOriginal is for arrangements that MusicBrainz names no composer for
-func (f *Finder) composerOfOriginal(ctx context.Context, works []lastfm.Composition) (lastfm.Composer, error) {
+func (f *Finder) composerOfOriginal(ctx context.Context, works []lastfm.Composition) (lastfm.Composer, answer, error) {
 	for _, w := range works {
 		if w.VariantOf == "" {
 			continue
 		}
 		original, err := f.asker.WorkGetInfo(ctx, w.VariantOf)
-		_, err = checkLookup(original.Lookup, 0, err)
-		return original.Composer, err
+		a, err := checkLookup(original.Lookup, 0, err)
+		return original.Composer, a, err
 	}
-	return lastfm.Composer{}, nil
+	return lastfm.Composer{}, answer{}, nil
 }
 
 func checkLookup(l lastfm.Lookup, age time.Duration, err error) (answer, error) {
