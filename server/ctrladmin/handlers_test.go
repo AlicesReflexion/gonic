@@ -127,7 +127,7 @@ func newAlbumFilesTestController(t *testing.T) *Controller {
 	t.Helper()
 
 	dbc := newMockDB(t)
-	return &Controller{dbc: dbc, scanner: scanner.New(nil, dbc, nil, nil, "", false, nil), songRelations: relations.New(dbc, nil, nil)}
+	return &Controller{dbc: dbc, scanner: scanner.New(nil, dbc, nil, nil, "", false, nil), songRelations: relations.New(dbc, nil, nil), classical: testClassical(dbc)}
 }
 
 func renderAlbumFilesHome(t *testing.T, controller *Controller, user *db.User) string {
@@ -254,7 +254,7 @@ func TestAlbumFilesToggleNonAdmin(t *testing.T) {
 	sessDB := gormstore.New(dbc.DB, []byte("0123456789abcdef0123456789abcdef"))
 	scannr := scanner.New(nil, dbc, nil, nil, "", false, nil)
 	resolve := func(path string) string { return path }
-	controller, err := New(dbc, db.NewUserCache(dbc, time.Minute), sessDB, scannr, nil, nil, relations.New(dbc, nil, nil), resolve)
+	controller, err := New(dbc, db.NewUserCache(dbc, time.Minute), sessDB, scannr, nil, nil, relations.New(dbc, nil, nil), testClassical(dbc), resolve)
 	require.NoError(t, err)
 
 	// the home page doesn't show the album files block to non admins

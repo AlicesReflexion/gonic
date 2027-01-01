@@ -1,0 +1,40 @@
+{{ component "layout" . }}
+{{ component "layout_user" . }}
+
+{{ component "block" (props .
+    "Icon" "music"
+    "Name" "classical composers"
+    "Desc" "gonic looks up all works of classical composers, and clients can show their music by piece. it decides by what musicbrainz and wikidata know, and by the genres of albums. what you pick here stays"
+) }}
+    {{ range $group := .Composers }}{{ if $group.Composers }}
+        <div class="text-left pt-3">
+            <div class="text-gray-900 font-bold">{{ $group.Title }}</div>
+        </div>
+        <div class="grid grid-cols-[1fr_auto] gap-2 items-center">
+            {{ range $c := $group.Composers }}
+                <div class="text-left">
+                    {{ $c.Name | html }}
+                    <span class="text-gray-500">{{ if $c.Born }}{{ $c.Born | html }}&ndash;{{ $c.Died | html }}{{ end }}{{ if $c.Songs }} {{ $c.Songs }} songs{{ end }}</span>
+                </div>
+                <form action="{{ printf "/admin/set_composer_do?id=%d" $c.ID | path }}" method="post">
+                    <select class="auto-submit" name="classical" aria-label="{{ $c.Name | html }}">
+                        <option value="">automatic{{ if not $c.Manual.Valid }}: {{ if not $c.Classical }}not {{ end }}classical{{ end }}</option>
+                        <option value="yes"{{ if and $c.Manual.Valid $c.Manual.Bool }} selected{{ end }}>classical</option>
+                        <option value="no"{{ if and $c.Manual.Valid (not $c.Manual.Bool) }} selected{{ end }}>not classical</option>
+                    </select>
+                    <noscript><input type="submit" value="save"></noscript>
+                </form>
+            {{ end }}
+        </div>
+    {{ end }}{{ end }}
+    <div class="text-left pt-3">
+        <div class="text-gray-900 font-bold">someone is missing</div>
+    </div>
+    <form class="grid grid-cols-[1fr_auto] gap-2 items-center" action="{{ path "/admin/add_composer_do" }}" method="post">
+        <input type="text" name="name" placeholder="name of an artist who is credited as a composer" required>
+        <input type="submit" value="add">
+    </form>
+{{ end }}
+
+{{ end }}
+{{ end }}

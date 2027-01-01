@@ -93,7 +93,7 @@ func TestSongRelationsSession(t *testing.T) {
 	sessDB := gormstore.New(dbc.DB, []byte("0123456789abcdef0123456789abcdef"))
 	songRelations := relations.New(dbc, asker{}, nil)
 	require.NoError(t, songRelations.Start())
-	controller, err := New(dbc, db.NewUserCache(dbc, time.Minute), sessDB, scanner.New(nil, dbc, nil, nil, "", false, nil), nil, nil, songRelations, func(path string) string { return path })
+	controller, err := New(dbc, db.NewUserCache(dbc, time.Minute), sessDB, scanner.New(nil, dbc, nil, nil, "", false, nil), nil, nil, songRelations, testClassical(dbc), func(path string) string { return path })
 	require.NoError(t, err)
 
 	login := httptest.NewRequest(http.MethodGet, "/", nil)

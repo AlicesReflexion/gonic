@@ -24,6 +24,7 @@ import (
 	"github.com/sentriz/gormstore"
 
 	"go.senan.xyz/gonic"
+	"go.senan.xyz/gonic/classical"
 	"go.senan.xyz/gonic/db"
 	"go.senan.xyz/gonic/handlerutil"
 	"go.senan.xyz/gonic/lastfm"
@@ -51,12 +52,13 @@ type Controller struct {
 	podcasts         *podcast.Podcasts
 	lastfmClient     *lastfm.Client
 	songRelations    *relations.Finder
+	classical        *classical.Finder
 	resolveProxyPath ProxyPathResolver
 }
 
 type ProxyPathResolver func(in string) string
 
-func New(dbc *db.DB, userCache *db.UserCache, sessDB *gormstore.Store, scanner *scanner.Scanner, podcasts *podcast.Podcasts, lastfmClient *lastfm.Client, songRelations *relations.Finder, resolveProxyPath ProxyPathResolver) (*Controller, error) {
+func New(dbc *db.DB, userCache *db.UserCache, sessDB *gormstore.Store, scanner *scanner.Scanner, podcasts *podcast.Podcasts, lastfmClient *lastfm.Client, songRelations *relations.Finder, classical *classical.Finder, resolveProxyPath ProxyPathResolver) (*Controller, error) {
 	c := Controller{
 		ServeMux: http.NewServeMux(),
 
@@ -67,6 +69,7 @@ func New(dbc *db.DB, userCache *db.UserCache, sessDB *gormstore.Store, scanner *
 		podcasts:         podcasts,
 		lastfmClient:     lastfmClient,
 		songRelations:    songRelations,
+		classical:        classical,
 		resolveProxyPath: resolveProxyPath,
 	}
 
@@ -119,6 +122,10 @@ func New(dbc *db.DB, userCache *db.UserCache, sessDB *gormstore.Store, scanner *
 	c.Handle("POST /update_album_files_do", adminChain(resp(c.ServeUpdateAlbumFilesDo)))
 	c.Handle("GET /song_relations", adminChain(withoutSession(resp(c.ServeSongRelations))))
 	c.Handle("POST /start_song_relations_do", adminChain(resp(c.ServeStartSongRelationsDo)))
+	c.Handle("GET /classical", adminChain(withoutSession(resp(c.ServeClassical))))
+	c.Handle("GET /composers", adminChain(resp(c.ServeComposers)))
+	c.Handle("POST /set_composer_do", adminChain(resp(c.ServeSetComposerDo)))
+	c.Handle("POST /add_composer_do", adminChain(resp(c.ServeAddComposerDo)))
 	c.Handle("GET /edit_description", adminChain(resp(c.ServeEditDescription)))
 	c.Handle("POST /edit_description_do", adminChain(resp(c.ServeEditDescriptionDo)))
 	c.Handle("GET /edit_genres", adminChain(resp(c.ServeEditGenres)))
@@ -318,6 +325,7 @@ type templateData struct {
 	TranscodeFormatsExhausted  bool
 	AlbumFilesDisabled         bool
 	SongRelations              relations.Progress
+	Classical                  classical.Progress
 
 	CurrentLastFMAPIKey    string
 	CurrentLastFMAPISecret string
@@ -330,6 +338,9 @@ type templateData struct {
 
 	// avatar
 	Avatar []byte
+
+	// classical composers
+	Composers []composerGroup
 
 	// descriptions
 	Description descriptionData

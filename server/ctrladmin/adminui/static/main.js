@@ -2,19 +2,21 @@ for (const input of document.querySelectorAll("input.auto-submit, select.auto-su
   input.onchange = (e) => e.target.form.submit();
 }
 
-// the progress of song relations
-const relations = document.querySelector("#song-relations");
-const updateRelations = async () => {
-  if (!document.hidden) {
-    try {
-      const resp = await fetch(relations.dataset.url);
-      if (resp.redirected) return; // to the login page
-      if (resp.ok) relations.innerHTML = await resp.text();
-    } catch {} // the server is restarting, or there is no network
-  }
-  setTimeout(updateRelations, 5000);
+// the progress of song relations and classical music
+const keepUpToDate = (box) => {
+  const update = async () => {
+    if (!document.hidden) {
+      try {
+        const resp = await fetch(box.dataset.url);
+        if (resp.redirected) return; // to the login page
+        if (resp.ok) box.innerHTML = await resp.text();
+      } catch {} // the server is restarting, or there is no network
+    }
+    setTimeout(update, 5000);
+  };
+  setTimeout(update, 5000);
 };
-if (relations) setTimeout(updateRelations, 5000);
+document.querySelectorAll("#song-relations, #classical").forEach(keepUpToDate);
 
 // picking from the lists of Rate Your Music. they are trees, but an entry can have several parents
 const rymPicker = (picker) => {

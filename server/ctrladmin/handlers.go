@@ -93,6 +93,14 @@ func (c *Controller) ServeHome(r *http.Request) *Response {
 		}
 	}
 
+	// classical music box
+	if user.IsAdmin {
+		data.Classical, err = c.classical.Progress(r.Context())
+		if err != nil {
+			return &Response{code: 500, err: fmt.Sprintf("error getting progress of classical music: %v", err)}
+		}
+	}
+
 	// transcoding box
 	err = c.dbc.
 		Where("user_id=?", user.ID).

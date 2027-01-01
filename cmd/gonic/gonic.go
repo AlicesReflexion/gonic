@@ -302,7 +302,7 @@ func main() {
 
 	userCache := db.NewUserCache(dbc, 30*time.Second)
 
-	ctrlAdmin, err := ctrladmin.New(dbc, userCache, sessDB, scannr, podcast, lastfmClient, songRelations, resolveProxyPath)
+	ctrlAdmin, err := ctrladmin.New(dbc, userCache, sessDB, scannr, podcast, lastfmClient, songRelations, classicalPieces, resolveProxyPath)
 	if err != nil {
 		log.Panicf("error creating admin controller: %v\n", err)
 	}

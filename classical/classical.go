@@ -169,23 +169,3 @@ func (f *Finder) planIfNeeded(ctx context.Context, interval time.Duration) (bool
 	f.planned = now
 	return true, nil
 }
-
-// SetManual stores whether a composer is one of classical music according to an admin. nil leaves it to the
-// shim and the library again
-func (f *Finder) SetManual(ctx context.Context, composerID int, classical *bool) error {
-	if _, err := f.db.ExecContext(ctx, `UPDATE composers SET manual=? WHERE id=?`, classical, composerID); err != nil {
-		return fmt.Errorf("update composer: %w", err)
-	}
-	if err := f.plan(ctx); err != nil {
-		return fmt.Errorf("plan: %w", err)
-	}
-	f.wake()
-	return nil
-}
-
-func (f *Finder) wake() {
-	select {
-	case f.kick <- struct{}{}:
-	default:
-	}
-}

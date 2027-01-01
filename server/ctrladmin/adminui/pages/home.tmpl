@@ -216,6 +216,21 @@
 {{ if .User.IsAdmin }}
 {{ component "block" (props .
     "Icon" "music"
+    "Name" "classical music"
+    "Desc" "find out which piece each song is from, who plays, and what else its composer wrote, for clients that show it. new music is looked up by itself after a scan. big composers take a while, as musicbrainz only answers one request a second"
+) }}
+    {{ if .Classical.Started }}
+        <div id="classical" data-url="{{ path "/admin/classical" }}">{{ component "classical" . }}{{ end }}</div>
+        <p>{{ component "link" (props . "To" (path "/admin/composers")) }}composers{{ end }}</p>
+    {{ else }}
+        <p class="text-gray-500">needs the song relations</p>
+    {{ end }}
+{{ end }}
+{{ end }}
+
+{{ if .User.IsAdmin }}
+{{ component "block" (props .
+    "Icon" "music"
     "Name" "descriptions"
     "Desc" "write your own artist biographies and album notes. enter only an artist for the biography, or an artist and an album for the album's notes"
 ) }}

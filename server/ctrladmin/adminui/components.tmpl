@@ -90,6 +90,24 @@
     <p class="pt-3">{{ .SongRelations.Links }} relations between songs in the library</p>
 {{ end }}
 
+{{ define "classical" }}
+    <div class="pt-3">
+        <label>
+            <span class="text-gray-500">{{ .Classical.Asked }} of {{ .Classical.Questions }} questions answered</span>
+            <progress class="w-full" value="{{ .Classical.Asked }}" max="{{ .Classical.Questions }}"></progress>
+        </label>
+        {{ if ge .Classical.Asked .Classical.Questions }}
+            <p class="text-green-500">done</p>
+        {{ else if not .Classical.PausedUntil.IsZero }}
+            <p class="text-gray-500" title="{{ .Classical.PausedUntil }}">no answer, goes on {{ .Classical.PausedUntil | dateHuman }}</p>
+        {{ end }}
+        {{ range $name := .Classical.Loading }}<p class="text-gray-500">loading all works of {{ $name | html }}</p>{{ end }}
+        {{ if .Classical.Failed }}<p class="text-gray-500">{{ .Classical.Failed }} failed, they are tried again later</p>{{ end }}
+    </div>
+    <p class="pt-3">{{ .Classical.Songs }} songs perform {{ .Classical.Pieces }} pieces. {{ .Classical.Composers }} classical composers</p>
+    {{ if .Classical.Unsure }}<p class="text-gray-500">please decide about {{ .Classical.Unsure }} of them</p>{{ end }}
+{{ end }}
+
 {{ define "ext_link" }}
     <a class="text-blue-500" href="{{ .Props.To | html }}" target="_blank" rel="noopener noreferrer">{{ slot }}</a>
 {{ end }}
