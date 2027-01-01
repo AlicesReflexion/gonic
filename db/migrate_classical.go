@@ -81,7 +81,6 @@ func migrateClassical(tx *gorm.DB, _ MigrationContext) error {
 			FOREIGN KEY (release, recording) REFERENCES recordings(release, mbid) ON DELETE CASCADE
 		) WITHOUT ROWID`,
 		`CREATE INDEX idx_recording_performers_mbid ON recording_performers (mbid)`,
-		`CREATE INDEX idx_tracks_tag_brainz_id ON tracks (tag_brainz_id)`,
 	}
 	for _, stmt := range append(stmts, classicalTriggers()...) {
 		if err := tx.Exec(stmt).Error; err != nil {
