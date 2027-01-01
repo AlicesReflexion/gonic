@@ -101,8 +101,9 @@ func classicalTables() []*table {
 				{"listed", `iif(works.listed, 'true', 'false')`, nil},
 				{"sources", `works.sources`, nil},
 			},
-			from:  `works`,
-			where: `(works.listed AND works.kind<>'movement' OR ` + isPerformed + `)`,
+			from: `works`,
+			// collections are only stored if there is a piece in them that someone can see
+			where: `(works.listed AND works.kind<>'movement' OR works.kind='collection' OR ` + isPerformed + `)`,
 		},
 		{
 			// rows belong to a song, but most songs have none

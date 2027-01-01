@@ -68,6 +68,12 @@ func TestClassical(t *testing.T) {
 	require.Equal(t, []string{key(pi, 0, sonata)}, f.changes())
 	require.Equal(t, false, f.row(pi, sonata)["inLibrary"])
 
+	// a piece on the list can be in a collection that isn't
+	set := f.addWork("set", "collection", "", "6 sonatas, arranged", false, nil, nil, "[]")
+	f.exec(`UPDATE works SET parent='set' WHERE id=?`, sonata)
+	require.ElementsMatch(t, []string{key(pi, 0, set), key(pi, 0, sonata)}, f.changes())
+	require.Equal(t, workID(set), f.row(pi, sonata)["parentId"])
+
 	f.exec(`INSERT INTO song_works (track_id, mbid, name, cover) VALUES (?, 'second', '', false), (?, 'first', '', false), (?, 'unlisted', '', false)`, track, track, track)
 	require.ElementsMatch(t, []string{key(pe, 0, track), key(pi, 0, sonata), key(pi, 0, unlisted)}, f.changes())
 	require.Equal(t, true, f.row(pi, sonata)["inLibrary"])
@@ -129,5 +135,5 @@ func TestClassical(t *testing.T) {
 	f.exec(`DELETE FROM song_works`)
 	require.ElementsMatch(t, []string{"-" + key(pe, 0, track), key(pi, 0, sonata)}, f.changes())
 	f.exec(`DELETE FROM composers`)
-	require.ElementsMatch(t, []string{"-" + key(co, 0, 1), "-" + key(pi, 0, sonata)}, f.changes())
+	require.ElementsMatch(t, []string{"-" + key(co, 0, 1), "-" + key(pi, 0, sonata), "-" + key(pi, 0, set)}, f.changes())
 }

@@ -399,8 +399,8 @@ func (p *planner) storeComposers(ctx context.Context, tx *sql.Tx) error {
 }
 
 // composerArtists returns which artist is which composer. those without an MBID are the composer whose pieces
-// they are credited for, if it is always the same one. songs with several composers don't tell who is who. the
-// name has to fit, as there are also some like "Anonymous"
+// they are credited for, and whose name they have, as there are also some like "Anonymous". if there are several
+// of that name, they are nobody. songs with several composers don't tell who is who
 func (p *planner) composerArtists() map[int]int {
 	ret := map[int]int{}
 	for mbid, artist := range p.artists {

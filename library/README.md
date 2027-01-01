@@ -156,7 +156,7 @@ What these composers wrote, also what the library has no recording of. Around 1,
 | `id`                     | string             | `wo-118`                                                                              |
 | `composerId`             | string             |                                                                                       |
 | `inLibrary`              | boolean            | whether a song performs it, or a part or another version of it                        |
-| `listed`                 | boolean            | whether it belongs on a list of everything the composer wrote. not if it is lost, doubtful or a fragment, and not if it is another version. those are only here because a song performs them |
+| `listed`                 | boolean            | whether it belongs on a list of everything the composer wrote. not if it is lost, doubtful or a fragment, and not if it is another version. those are only here because a song performs them, or for the pieces in them |
 | `name`                   | string             | "Nocturne no. 2 in E‐flat major, op. 9 no. 2: Andante"                                |
 | `nameEnglish`            | string or null     | if `name` is in another language and there is one                                     |
 | `note`                   | string or null     | what sets it apart from others of the same name                                       |
