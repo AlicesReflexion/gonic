@@ -19,7 +19,6 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -79,7 +78,6 @@ type Finder struct {
 	isScanning func() bool
 	kick       chan struct{}
 
-	planMu   sync.Mutex
 	outdated atomic.Bool // there are changes that the plan doesn't know about
 	planned  planState
 

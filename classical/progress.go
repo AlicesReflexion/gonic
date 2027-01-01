@@ -94,35 +94,38 @@ func (f *Finder) Composers(ctx context.Context) ([]*Composer, error) {
 // SetManual stores whether a composer is one of classical music according to an admin. nil leaves it to the
 // shim and the library again
 func (f *Finder) SetManual(ctx context.Context, composerID int, classical *bool) error {
-	if _, err := f.db.ExecContext(ctx, `UPDATE composers SET manual=? WHERE id=?`, classical, composerID); err != nil {
+	// if it's up to the library, the plan knows
+	if _, err := f.db.ExecContext(ctx, `UPDATE composers SET manual=?1,
+			classical=coalesce(?1, CASE verdict WHEN ?2 THEN true WHEN ?3 THEN false ELSE classical END) WHERE id=?4`,
+		classical, yes, no, composerID); err != nil {
 		return fmt.Errorf("update composer: %w", err)
 	}
-	return f.replan(ctx)
+	f.planSoon()
+	return nil
 }
 
 // AddComposer is for someone that the shim wasn't asked about, as nothing looked like classical music. it
 // returns whether there is such an artist
 func (f *Finder) AddComposer(ctx context.Context, name string) (bool, error) {
-	res, err := f.db.ExecContext(ctx, `INSERT INTO composers (mbid, name, sort_name, born, died, verdict, manual)
-		SELECT music_brainz_id, name, '', '', '', ?, true FROM artists WHERE name=? COLLATE NOCASE AND music_brainz_id<>''
+	res, err := f.db.ExecContext(ctx, `INSERT INTO composers (mbid, name, sort_name, born, died, verdict, manual, classical)
+		SELECT music_brainz_id, name, '', '', '', ?, true, true FROM artists WHERE name=? COLLATE NOCASE AND music_brainz_id<>''
 			AND EXISTS (SELECT 1 FROM track_credits WHERE artist_id=artists.id AND role=?)
-		ON CONFLICT (mbid) DO UPDATE SET manual=true`, unsure, name, db.RoleComposer)
+		ON CONFLICT (mbid) DO UPDATE SET manual=true, classical=true`, unsure, name, db.RoleComposer)
 	if err != nil {
 		return false, fmt.Errorf("add composer: %w", err)
 	}
 	if n, err := res.RowsAffected(); n == 0 || err != nil {
 		return false, err
 	}
-	return true, f.replan(ctx)
+	f.planSoon()
+	return true, nil
 }
 
-func (f *Finder) replan(ctx context.Context) error {
-	if err := f.plan(ctx); err != nil {
-		return fmt.Errorf("plan: %w", err)
-	}
+// planSoon leaves the rest to Run, as it takes a moment
+func (f *Finder) planSoon() {
+	f.outdated.Store(true)
 	select {
 	case f.kick <- struct{}{}:
 	default:
 	}
-	return nil
 }

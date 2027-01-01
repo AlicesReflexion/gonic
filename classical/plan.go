@@ -94,9 +94,6 @@ type planner struct {
 // plan stores what to ask about, whether composers are classical, and which artists they are. it also deletes
 // what isn't needed anymore, like the works of composers who left the library
 func (f *Finder) plan(ctx context.Context) error {
-	f.planMu.Lock()
-	defer f.planMu.Unlock()
-
 	p, err := f.loadPlanner(ctx)
 	if err != nil {
 		return err

@@ -443,6 +443,7 @@ func TestWhoIsClassical(t *testing.T) {
 	require.Equal(t, []string{"richter|0", "star|1"}, f.rows(`SELECT name, +manual FROM composers ORDER BY name`))
 
 	require.NoError(t, f.SetManual(t.Context(), id("richter"), nil))
+	f.run()
 	require.Equal(t, []string{"star"}, f.rows(`SELECT name FROM composers`))
 }
 
