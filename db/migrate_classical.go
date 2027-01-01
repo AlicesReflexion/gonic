@@ -2,6 +2,7 @@ package db
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/jinzhu/gorm"
 )
@@ -13,8 +14,7 @@ import (
 //     for, as new music goes first. retry is when to ask again in unix milliseconds. answer is the MBID
 //     that MusicBrainz has for a composer now, or that of the composer of a work
 //   - composers: verdict is what the shim says about whether they wrote classical music: yes, no or unsure.
-//     manual is what an admin says, if anything. classical is what counts. updated is when their works last
-//     changed here
+//     manual is what an admin says, if anything. classical is what counts
 //   - composer_artists: the artists that are this composer. more than one if tags spell the name differently
 //   - works: collections, pieces and movements. those on the lists of classical composers, and those that a
 //     song in the library performs. so song_works.mbid is the link between songs and works. extra is for works
@@ -25,7 +25,7 @@ import (
 //
 // lists are JSON, and values that aren't known are empty, or null for numbers
 func migrateClassical(tx *gorm.DB, _ MigrationContext) error {
-	for _, stmt := range []string{
+	stmts := []string{
 		`CREATE TABLE classical_lookups (
 			kind TEXT NOT NULL, mbid TEXT NOT NULL,
 			album INTEGER NOT NULL,
@@ -38,8 +38,7 @@ func migrateClassical(tx *gorm.DB, _ MigrationContext) error {
 			mbid TEXT NOT NULL UNIQUE, name TEXT NOT NULL, sort_name TEXT NOT NULL,
 			born TEXT NOT NULL, died TEXT NOT NULL,
 			verdict TEXT NOT NULL, manual BOOLEAN, classical BOOLEAN NOT NULL DEFAULT false,
-			begin_year INTEGER, end_year INTEGER, periods TEXT NOT NULL DEFAULT '[]',
-			updated INTEGER
+			begin_year INTEGER, end_year INTEGER, periods TEXT NOT NULL DEFAULT '[]'
 		)`,
 		`CREATE TABLE composer_artists (
 			composer_id INTEGER NOT NULL REFERENCES composers(id) ON DELETE CASCADE,
@@ -69,7 +68,6 @@ func migrateClassical(tx *gorm.DB, _ MigrationContext) error {
 		`CREATE INDEX idx_works_movement_id ON works (movement_id)`,
 		`CREATE INDEX idx_works_variant_of ON works (variant_of) WHERE variant_of<>''`,
 		`CREATE INDEX idx_song_works_mbid ON song_works (mbid)`,
-		`CREATE INDEX idx_artists_music_brainz_id ON artists (music_brainz_id)`,
 		`CREATE TABLE recordings (
 			release TEXT NOT NULL, mbid TEXT NOT NULL,
 			begin TEXT NOT NULL, end TEXT NOT NULL, place TEXT NOT NULL,
@@ -83,10 +81,67 @@ func migrateClassical(tx *gorm.DB, _ MigrationContext) error {
 			FOREIGN KEY (release, recording) REFERENCES recordings(release, mbid) ON DELETE CASCADE
 		) WITHOUT ROWID`,
 		`CREATE INDEX idx_recording_performers_mbid ON recording_performers (mbid)`,
-	} {
+		`CREATE INDEX idx_tracks_tag_brainz_id ON tracks (tag_brainz_id)`,
+	}
+	for _, stmt := range append(stmts, classicalTriggers()...) {
 		if err := tx.Exec(stmt).Error; err != nil {
 			return fmt.Errorf("%s: %w", stmt, err)
 		}
 	}
 	return nil
+}
+
+// classicalTriggers note changes for package library, see migrateLibraryChanges
+func classicalTriggers() []string {
+	// a trigger says what to mark for a row, which is NEW or OLD
+	mark := func(kind LibraryKind, id, from string) func(row string) string {
+		return func(row string) string {
+			return strings.ReplaceAll(fmt.Sprintf(`INSERT INTO library_dirty SELECT DISTINCT %d, 0, %s FROM %s ON CONFLICT DO NOTHING; `, kind, id, from), "ROW.", row+".")
+		}
+	}
+	var ret []string
+	for _, t := range []struct {
+		table string
+		marks []func(row string) string
+	}{
+		{"composers", []func(string) string{mark(LibraryComposer, "ROW.id", "(SELECT 1) WHERE true")}},
+		{"composer_artists", []func(string) string{mark(LibraryComposer, "ROW.composer_id", "(SELECT 1) WHERE true")}},
+		{"works", []func(string) string{
+			mark(LibraryPiece, "ROW.id", "(SELECT 1) WHERE ROW.kind<>'movement'"),
+			mark(LibraryPiece, "ROW.piece_id", "song_works s WHERE s.mbid=ROW.mbid AND ROW.piece_id IS NOT NULL"),
+			mark(LibraryPerformance, "s.track_id", "song_works s WHERE s.mbid=ROW.mbid"),
+			mark(LibraryPerformance, "s.track_id", "works w JOIN song_works s ON s.mbid=w.mbid WHERE w.movement_id=ROW.id"),
+		}},
+		{"song_works", []func(string) string{
+			mark(LibraryPerformance, "ROW.track_id", "(SELECT 1) WHERE true"),
+			mark(LibraryPiece, "w.piece_id", "works w WHERE w.mbid=ROW.mbid AND w.piece_id IS NOT NULL"),
+		}},
+		// performers are only written along with their recording
+		{"recordings", []func(string) string{mark(LibraryPerformance, "t.id", "tracks t WHERE t.tag_brainz_id=ROW.mbid")}},
+	} {
+		var old, now string
+		for _, mark := range t.marks {
+			old, now = old+mark("OLD"), now+mark("NEW")
+		}
+		for event, marks := range map[string]string{"insert": now, "update": old + now, "delete": old} {
+			ret = append(ret, fmt.Sprintf(`CREATE TRIGGER library_%[1]s_%[2]s AFTER %[2]s ON %[1]s BEGIN %[3]s END`, t.table, event, marks))
+		}
+	}
+
+	// performers are shown as an artist of the library if they are one
+	performer := mark(LibraryPerformance, "t.id", `recording_performers p JOIN tracks t ON t.tag_brainz_id=p.recording
+		WHERE p.mbid=ROW.music_brainz_id AND ROW.music_brainz_id<>''`)
+	return append(ret,
+		`CREATE TRIGGER library_performers_insert AFTER INSERT ON artists BEGIN `+performer("NEW")+`END`,
+		`CREATE TRIGGER library_performers_update AFTER UPDATE OF music_brainz_id ON artists
+			WHEN OLD.music_brainz_id<>NEW.music_brainz_id BEGIN `+performer("OLD")+performer("NEW")+`END`,
+		`CREATE TRIGGER library_performers_delete AFTER DELETE ON artists BEGIN `+performer("OLD")+`END`,
+		// songs find their recordings by these MBIDs
+		fmt.Sprintf(`CREATE TRIGGER library_tracks_recording AFTER UPDATE OF tag_brainz_id, album_id ON tracks
+			WHEN (OLD.tag_brainz_id, OLD.album_id) IS NOT (NEW.tag_brainz_id, NEW.album_id) BEGIN
+			INSERT INTO library_dirty VALUES (%d, 0, NEW.id) ON CONFLICT DO NOTHING; END`, LibraryPerformance),
+		fmt.Sprintf(`CREATE TRIGGER library_albums_release AFTER UPDATE OF tag_brainz_id ON albums
+			WHEN OLD.tag_brainz_id IS NOT NEW.tag_brainz_id BEGIN
+			INSERT INTO library_dirty SELECT %d, 0, id FROM tracks WHERE album_id=NEW.id ON CONFLICT DO NOTHING; END`, LibraryPerformance),
+	)
 }

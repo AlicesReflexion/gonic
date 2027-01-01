@@ -93,8 +93,11 @@ func (l *Library) start(ctx context.Context) error {
 			fmt.Sprintf(`INSERT OR IGNORE INTO library_dirty
 				SELECT %d, 0, id FROM albums UNION ALL SELECT %d, 0, id FROM artists UNION ALL
 				SELECT %d, 0, id FROM tracks UNION ALL SELECT %d, 0, id FROM genres UNION ALL
-				SELECT %d, 0, id FROM song_links`,
-				db.LibraryAlbum, db.LibraryArtist, db.LibrarySong, db.LibraryGenre, db.LibraryRelation),
+				SELECT %d, 0, id FROM song_links UNION ALL SELECT %d, 0, id FROM composers UNION
+				SELECT %d, 0, id FROM works UNION
+				SELECT %d, 0, track_id FROM song_works`,
+				db.LibraryAlbum, db.LibraryArtist, db.LibrarySong, db.LibraryGenre, db.LibraryRelation,
+				db.LibraryComposer, db.LibraryPiece, db.LibraryPerformance),
 			`DELETE FROM library_rows`,
 			`DELETE FROM library_generations`,
 		} {

@@ -218,23 +218,13 @@ func (f *Finder) storeLine(ctx context.Context, composerID int, works []lastfm.C
 	})
 }
 
-// changeWorks does what has to follow a change to the works of a composer
+// changeWorks also works out again where the works belong
 func (f *Finder) changeWorks(ctx context.Context, composerID int, do func(*sql.Tx) error) error {
 	return f.inTx(ctx, func(tx *sql.Tx) error {
-		var before int
-		if err := tx.QueryRowContext(ctx, `SELECT total_changes()`).Scan(&before); err != nil {
-			return fmt.Errorf("count changes: %w", err)
-		}
 		if err := do(tx); err != nil {
 			return err
 		}
-		if err := placeWorks(ctx, tx, composerID); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE composers SET updated=unixepoch()*1000 WHERE id=? AND total_changes()>?`, composerID, before); err != nil {
-			return fmt.Errorf("update composer: %w", err)
-		}
-		return nil
+		return placeWorks(ctx, tx, composerID)
 	})
 }
 

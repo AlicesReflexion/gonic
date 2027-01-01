@@ -63,7 +63,7 @@ func (c *client) load(fresh bool) {
 	for name := range file.Tables {
 		c.tables[name] = map[string]map[string]any{}
 	}
-	require.Len(t, c.tables, 8)
+	require.Len(t, c.tables, 11)
 	c.apply(file)
 }
 

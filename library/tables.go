@@ -53,7 +53,7 @@ func newTables(musicFolders []MusicFolder) []*table {
 	starred := column{"starred", `CAST(round(unixepoch(s.star_date, 'subsec')*1000) AS INTEGER)`, nil}
 	rating := column{"rating", `coalesce(r.rating, 0)`, nil}
 
-	return []*table{
+	return append([]*table{
 		{
 			kind: db.LibraryAlbum, name: "albums", idPrefix: "al-", key: "albums.id",
 			columns: []column{
@@ -193,7 +193,7 @@ func newTables(musicFolders []MusicFolder) []*table {
 				LEFT JOIN track_plays p ON p.user_id=%[1]d AND p.track_id=tracks.id`,
 			where: `(s.track_id IS NOT NULL OR r.track_id IS NOT NULL OR p.track_id IS NOT NULL)`,
 		},
-	}
+	}, classicalTables()...)
 }
 
 // query selects the rows whose keys are in a JSON list

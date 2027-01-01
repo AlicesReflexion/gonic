@@ -1,0 +1,219 @@
+package library
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+
+	"go.senan.xyz/gonic/db"
+)
+
+// isPerformed is whether a song performs this piece, or a part or another version of it
+const isPerformed = `EXISTS (SELECT 1 FROM works w JOIN song_works s ON s.mbid=w.mbid WHERE w.piece_id=works.id)`
+
+const byPlace = `w.place->>0, w.place->>1, w.place->>2, w.place->>3, w.id`
+
+// songPieces calls movements what they are called in the version that is performed
+const songPieces = `(SELECT json_group_array(json_object(
+		'piece', 'wo-'||w.piece_id,
+		'movement', 'wo-'||m.id,
+		'numeral', nullif(m.numeral, ''),
+		'title', coalesce(nullif(m.part, ''), m.name),
+		'place', json(w.place),
+		'within', json(w.within),
+		'version', nullif(w.version, ''),
+		'performed', json(iif(w.version='', NULL, json_object(
+			'name', w.name, 'note', nullif(w.note, ''), 'arrangers', json(w.arrangers))))
+	) ORDER BY w.piece_id, ` + byPlace + `)
+	FROM song_works s JOIN works w ON w.mbid=s.mbid LEFT JOIN works m ON m.id=w.movement_id
+	WHERE s.track_id=tracks.id AND w.piece_id IS NOT NULL)`
+
+const songPerformers = `(SELECT json_group_array(json_object(
+		'role', p.role,
+		'artist', (SELECT 'ar-'||id FROM artists WHERE music_brainz_id=p.mbid AND music_brainz_id<>''),
+		'name', p.name,
+		'plays', json(p.plays),
+		'solo', json(iif(p.solo, 'true', 'false'))
+	) ORDER BY p.position) FROM recording_performers p WHERE p.release=r.release AND p.recording=r.mbid)`
+
+// classicalTables have what package classical found out
+func classicalTables() []*table {
+	// unknown values are empty in the database
+	text := func(name, expr string) column { return column{name, `json_quote(nullif(` + expr + `, ''))`, nil} }
+	other := func(name, mbid string) column { // another work
+		return column{name, `json_quote((SELECT 'wo-'||o.id FROM works o WHERE o.mbid=works.` + mbid + `))`, nil}
+	}
+
+	return []*table{
+		{
+			kind: db.LibraryComposer, name: "composers", idPrefix: "co-", key: "composers.id",
+			columns: []column{
+				{"name", `json_quote(composers.name)`, nil},
+				text("sortName", "composers.sort_name"),
+				{"artists", `(SELECT json_group_array('ar-'||artist_id ORDER BY artist_id) FROM composer_artists WHERE composer_id=composers.id)`, nil},
+				text("born", "composers.born"),
+				text("died", "composers.died"),
+				{"firstYear", `composers.begin_year`, nil},
+				{"lastYear", `composers.end_year`, nil},
+				{"periods", `composers.periods`, nil},
+			},
+			from:  `composers`,
+			where: `composers.classical`,
+		},
+		{
+			kind: db.LibraryPiece, name: "pieces", idPrefix: "wo-", key: "works.id",
+			columns: []column{
+				{"composerId", `json_quote('co-'||works.composer_id)`, nil},
+				{"name", `json_quote(works.name)`, nil},
+				text("nameEnglish", "works.english"),
+				text("note", "works.note"),
+				{"isCollection", `iif(works.kind='collection', 'true', 'false')`, nil},
+				other("parentId", "parent"),
+				{"position", `works.position`, nil},
+				text("set", "works.set_name"),
+				{"number", `works.number`, nil},
+				text("key", "works.key"),
+				text("nickname", "works.nickname"),
+				text("opus", "works.opus"),
+				text("catalogue", "works.catalogue"),
+				{"numbers", `works.numbers`, nil},
+				text("form", "works.form"),
+				text("type", "works.type"),
+				{"scoring", `works.scoring`, nil},
+				{"firstYear", `works.begin_year`, nil},
+				{"lastYear", `works.end_year`, nil},
+				{"published", `works.published`, nil},
+				{"premiered", `works.premiered`, nil},
+				{"status", `works.status`, nil},
+				text("version", "works.variant"),
+				other("versionOf", "variant_of"),
+				{"arrangers", `works.arrangers`, nil},
+				{"coComposers", `works.cocomposers`, nil},
+				{"inLibrary", `iif(` + isPerformed + `, 'true', 'false')`, nil},
+				{"listed", `iif(works.listed, 'true', 'false')`, nil},
+				{"sources", `works.sources`, nil},
+			},
+			from:  `works`,
+			where: `(works.listed AND works.kind<>'movement' OR ` + isPerformed + `)`,
+		},
+		{
+			// rows belong to a song, but most songs have none
+			kind: db.LibraryPerformance, name: "performances", idPrefix: "tr-", key: "tracks.id",
+			columns: []column{
+				{"pieces", songPieces, nil},
+				{"performers", songPerformers, nil},
+				text("recordedFrom", "r.begin"),
+				text("recordedTo", "r.end"),
+				text("recordedAt", "r.place"),
+			},
+			from: `tracks JOIN albums ON albums.id=tracks.album_id
+				LEFT JOIN recordings r ON r.release=albums.tag_brainz_id AND r.mbid=tracks.tag_brainz_id`,
+			where: `EXISTS (SELECT 1 FROM song_works s JOIN works w ON w.mbid=s.mbid WHERE s.track_id=tracks.id AND w.piece_id IS NOT NULL)`,
+		},
+	}
+}
+
+// movements are only there for one piece at a time
+func movements() *table {
+	return &table{
+		name: "movements", idPrefix: "wo-", key: "works.id",
+		columns: []column{
+			{"parentId", `json_quote((SELECT 'wo-'||o.id FROM works o WHERE o.mbid=works.parent))`, nil},
+			{"position", `works.position`, nil},
+			{"numeral", `json_quote(nullif(works.numeral, ''))`, nil},
+			{"title", `json_quote(coalesce(nullif(works.part, ''), works.name))`, nil},
+			{"note", `json_quote(nullif(works.note, ''))`, nil},
+			{"key", `json_quote(nullif(works.key, ''))`, nil},
+			{"nickname", `json_quote(nullif(works.nickname, ''))`, nil},
+			{"form", `json_quote(nullif(works.form, ''))`, nil},
+			{"scoring", `works.scoring`, nil},
+		},
+		from:  `works`,
+		where: `1`,
+	}
+}
+
+// Movements returns the parts of a piece as JSON, as a table like those of File
+func (l *Library) Movements(ctx context.Context, pieceID string) ([]byte, error) {
+	key, err := parseWorkID(pieceID)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := l.db.BeginTx(ctx, readOnly)
+	if err != nil {
+		return nil, fmt.Errorf("begin: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	// other versions can have the same piece_id
+	keys, err := queryKeys(ctx, tx, `WITH RECURSIVE w (id, mbid, place) AS (
+			SELECT id, mbid, place FROM works WHERE id=?1 UNION
+			SELECT works.id, works.mbid, works.place FROM w JOIN works ON works.piece_id=?1 AND works.parent=w.mbid WHERE works.kind='movement'
+		) SELECT id FROM w ORDER BY `+byPlace, key)
+	if err != nil {
+		return nil, fmt.Errorf("find movements: %w", err)
+	}
+	if len(keys) == 0 {
+		return nil, ErrNotFound
+	}
+	t := movements()
+	bodies, err := t.load(ctx, tx, 0, keys)
+	if err != nil {
+		return nil, err
+	}
+	rows := newRows(t)
+	for _, k := range keys {
+		if k != key {
+			rows.add(bodies[k])
+		}
+	}
+	var data bytes.Buffer
+	data.WriteString(`{"tables":{`)
+	rows.writeTo(&data)
+	data.WriteString(`}}`)
+	return data.Bytes(), nil
+}
+
+// WorkMBID returns how MusicBrainz calls a piece or movement
+func (l *Library) WorkMBID(ctx context.Context, id string) (string, error) {
+	key, err := parseWorkID(id)
+	if err != nil {
+		return "", err
+	}
+	var mbid string
+	err = l.db.QueryRowContext(ctx, `SELECT mbid FROM works WHERE id=?`, key).Scan(&mbid)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return mbid, err
+}
+
+func parseWorkID(id string) (int, error) {
+	number, ok := strings.CutPrefix(id, "wo-")
+	key, err := strconv.Atoi(number)
+	if !ok || err != nil {
+		return 0, ErrNotFound
+	}
+	return key, nil
+}
+
+func queryKeys(ctx context.Context, q querier, query string, args ...any) ([]int, error) {
+	res, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Close()
+	var ret []int
+	for res.Next() {
+		var key int
+		if err := res.Scan(&key); err != nil {
+			return nil, err
+		}
+		ret = append(ret, key)
+	}
+	return ret, res.Err()
+}

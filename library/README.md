@@ -15,6 +15,8 @@ All addresses take the usual Subsonic parameters (`u`, `c`, and `p` or `t` and `
 | `/rest/getLibrary`                    | the whole library                                           |
 | `/rest/getLibraryChanges?since=<rev>` | what changed after a revision, for clients without a socket |
 | `/rest/librarySocket`                 | a websocket                                                 |
+| `/rest/getPieceMovements?id=<wo-…>`   | the movements of a classical piece                          |
+| `/rest/getPieceDescription?id=<wo-…>` | what Wikipedia says about a classical piece                 |
 
 ## the file
 
@@ -128,6 +130,92 @@ Each relation is there once. So for everything about a song, look for it in `fro
 
 The table is empty until an admin presses "add song relations". From then on it fills up over days, with new rows every ten minutes at most.
 
+### composers
+
+Composers of classical music. Everyone in here is one, whatever else they do, and nobody else is: an artist is a classical composer if their ID is in `artists` of a row.
+
+| column                  | type           |                                                                                      |
+| ----------------------- | -------------- | ------------------------------------------------------------------------------------ |
+| `id`                    | string         | `co-1`, only used here                                                               |
+| `name`                  | string         |                                                                                      |
+| `sortName`              | string or null | "Chopin, Fryderyk"                                                                   |
+| `artists`               | string[]       | IDs of artists. several if tags spell the name differently, none if only MusicBrainz credits them |
+| `born`, `died`          | string or null | "1810-02-22", "1810-02" or "1810"                                                    |
+| `firstYear`, `lastYear` | number or null | when they composed, as far as the years of their works are known                     |
+| `periods`               | string[]       | as Wikidata calls them: "Romantic music"                                             |
+
+Composers come first, and their pieces up to hours later if MusicBrainz is busy.
+
+### pieces
+
+What these composers wrote, also what the library has no recording of. Around 1,000 rows for Bach or Mozart, and far fewer for most others.
+
+| column                   | type               |                                                                                       |
+| ------------------------ | ------------------ | ------------------------------------------------------------------------------------- |
+| `id`                     | string             | `wo-118`                                                                              |
+| `composerId`             | string             |                                                                                       |
+| `inLibrary`              | boolean            | whether a song performs it, or a part or another version of it                        |
+| `listed`                 | boolean            | whether it belongs on a list of everything the composer wrote. not if it is lost, doubtful or a fragment, and not if it is another version. those are only here because a song performs them |
+| `name`                   | string             | "Nocturne no. 2 in E‐flat major, op. 9 no. 2: Andante"                                |
+| `nameEnglish`            | string or null     | if `name` is in another language and there is one                                     |
+| `note`                   | string or null     | what sets it apart from others of the same name                                       |
+| `isCollection`           | boolean            | a collection of pieces, like "Nocturnes, op. 9"                                       |
+| `parentId`               | string or null     | the collection it is in                                                               |
+| `position`               | number or null     | where in there                                                                        |
+| `set`, `number`          | string, number or null | numbered sets across the whole work: "Nocturne" and 2, "Symphony" and 9           |
+| `key`                    | string or null     | "E-flat major"                                                                        |
+| `nickname`               | string or null     | "Raindrop"                                                                            |
+| `opus`                   | string or null     | "op. 9 no. 2"                                                                         |
+| `catalogue`              | string or null     | its number in the catalogue that is used most for this composer: "BWV 988", "K. 626"  |
+| `numbers`                | [string, string][] | all catalogues and the numbers in there                                               |
+| `form`                   | string or null     | "nocturne"                                                                            |
+| `type`                   | string or null     | as MusicBrainz calls it, which is broader: "Song"                                     |
+| `scoring`                | string[]           | "piano", "string quartet"                                                             |
+| `firstYear`, `lastYear`  | number or null     | when it was written                                                                   |
+| `published`, `premiered` | number or null     | years                                                                                 |
+| `status`                 | string[]           | "fragment", "sketch", "lost", "doubtful" or "spurious"                                |
+| `version`, `versionOf`   | string or null     | only if it isn't `listed`: "arrangement", "version" or "adaptation", and the ID of the original if that is known |
+| `arrangers`, `coComposers` | string[]         | names                                                                                 |
+| `sources`                | object             | where values are from: `{"key": "musicbrainz", "scoring": "wikidata", "year": "parts"}` |
+
+`sources` can have `key`, `form`, `scoring`, `year`, `opus`, `number` and `nickname`. A source is `musicbrainz`, `wikidata`, `alias` (another title on MusicBrainz), `title`, `position` (in its opus), `parts` (years of its parts) or `collection` (the year of the whole opus).
+
+A collection is a row of its own, next to the pieces in it. To count pieces, leave collections out. Movements aren't here, see `getPieceMovements`.
+
+### performances
+
+Songs that perform one of these pieces, and who plays. Songs without a row aren't classical music, or nobody knows what they are.
+
+| column                       | type           |                                                                                 |
+| ---------------------------- | -------------- | ------------------------------------------------------------------------------- |
+| `id`                         | string         | of the song                                                                     |
+| `pieces`                     | object[]       | mostly one, in the order of the work. a song can have several movements          |
+| `performers`                 | object[]       | soloists first, then ensembles and conductors. empty if they aren't known       |
+| `recordedFrom`, `recordedTo` | string or null | "1975-09-27" or less exact                                                      |
+| `recordedAt`                 | string or null | "Berliner Philharmonie"                                                         |
+
+```json
+{
+  "id": "tr-50927",
+  "pieces": [{
+    "piece": "wo-5119", "movement": "wo-5143",
+    "numeral": null, "title": "b. Tuba mirum", "place": [3, 2], "within": ["III. Sequenz"],
+    "version": "version",
+    "performed": {"name": "Requiem in D minor, K. 626: III. Sequenz: b. Tuba mirum", "note": "Süßmayr Edition", "arrangers": ["Franz Xaver Süßmayr"]}
+  }],
+  "performers": [
+    {"role": "voice", "artist": null, "name": "José van Dam", "plays": ["bass"], "solo": false},
+    {"role": "orchestra", "artist": "ar-214", "name": "Berliner Philharmoniker", "plays": [], "solo": false}
+  ],
+  "recordedFrom": "1975-09-27", "recordedTo": "1975-09-28", "recordedAt": "Berliner Philharmonie"
+}
+```
+
+- `piece` has a row in `pieces`. It is a collection if all of it is one song.
+- `movement`, `numeral` and `title` are null if the song is the whole piece. `place` are the positions of the movement and of the parts it is in, for sorting, and `within` the titles of these parts. `place` has a 0 if a position isn't known.
+- `version` is null for the original. Otherwise the song performs an `arrangement`, a `version` (by the composer, or completed or edited by someone else) or an `adaptation` (new music from it). Then `performed` is the work that it really is. The movement is the one of that version, which may not be in `getPieceMovements`.
+- `role` is `voice`, `instrument`, `choir`, `chorusmaster`, `ensemble`, `orchestra`, `concertmaster`, `conductor` or `performer`. `artist` is their ID if they are in `artists`. `plays` has instruments or the voice.
+
 ### userAlbums, userArtists, userSongs
 
 What belongs to the user. Rows are only there for what is starred or rated, or was played. A starred album whose folder has no songs anymore has a row here, but none in `albums`. Keep the row, but don't show it. If the album comes back, its row here isn't sent again.
@@ -142,6 +230,34 @@ What belongs to the user. Rows are only there for what is starred or rated, or w
 | `played`       | time or null | only `userSongs`                                                                |
 
 For an album, add up its songs: `Math.ceil(sum - 0.001)` for the play count, as fractions don't add up exactly, and the latest `played`.
+
+## classical pieces
+
+These are for one piece at a time, where the library would get too big. Servers that have them also have a table `pieces` in `getLibrary`.
+
+`getPieceMovements?id=wo-229` answers with a table like those of `getLibrary`. It is empty if the piece has no movements. Movements are in their order, with each part before what is in it. If `position` is null, MusicBrainz doesn't say that it is a part of the piece, but its title does. It can be there twice then.
+
+```json
+{"tables": {"movements": {
+  "id": ["wo-230", "wo-231"], "parentId": ["wo-229", "wo-229"], "position": [1, 2], "numeral": ["I", "II"],
+  "title": ["Grave – Doppio movimento", "Scherzo"], "note": [null, null], "key": [null, null], "nickname": [null, null],
+  "form": [null, "scherzo"], "scoring": [[], []]
+}}}
+```
+
+`getPieceDescription?id=wo-118` has the introduction of an article. It can take some seconds the first time.
+
+```json
+{
+  "status": "ok",
+  "text": "The Nocturnes, Op. 9 are a set of three nocturnes for solo piano written by Frédéric Chopin …",
+  "title": "Nocturnes, Op. 9 (Chopin)", "url": "https://en.wikipedia.org/wiki/Nocturnes%2C_Op._9_(Chopin)",
+  "source": "wikipedia", "license": "CC BY-SA 4.0",
+  "about": "Nocturnes, op. 9"
+}
+```
+
+`about` is what the article is about, which can be the collection that the piece is in. Without `text` there is no article. If `status` is `working` or `failed`, ask again after `retryAfter` seconds.
 
 ## revisions
 

@@ -2,7 +2,10 @@ package ctrlsubsonic
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
+	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log"
@@ -64,11 +67,59 @@ func (c *Controller) ServeGetLibraryChanges(w http.ResponseWriter, r *http.Reque
 	default:
 		data = changes.Data
 	}
+	writeLibraryJSON(w, r, data)
+	return nil
+}
 
+// ServeGetPieceMovements sends the parts of a piece
+func (c *Controller) ServeGetPieceMovements(w http.ResponseWriter, r *http.Request) *spec.Response {
+	return servePiece(w, r, c.library.Movements)
+}
+
+// ServeGetPieceDescription sends the introduction of an article on a piece
+func (c *Controller) ServeGetPieceDescription(w http.ResponseWriter, r *http.Request) *spec.Response {
+	return servePiece(w, r, func(ctx context.Context, id string) ([]byte, error) {
+		mbid, err := c.library.WorkMBID(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		d, err := c.lastFMClient.WorkGetDescription(ctx, mbid)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(struct {
+			Status     string `json:"status"`
+			RetryAfter int    `json:"retryAfter,omitempty"`
+			Text       string `json:"text,omitempty"`
+			Title      string `json:"title,omitempty"`
+			URL        string `json:"url,omitempty"`
+			Source     string `json:"source,omitempty"`
+			License    string `json:"license,omitempty"`
+			About      string `json:"about,omitempty"`
+		}{cmp.Or(d.Status, "ok"), d.RetryAfter, d.Text, d.Title, d.URL, d.Source, d.License, d.Work.Name})
+	})
+}
+
+func servePiece(w http.ResponseWriter, r *http.Request, get func(ctx context.Context, id string) ([]byte, error)) *spec.Response {
+	id, err := r.Context().Value(CtxParams).(params.Params).Get("id")
+	if err != nil {
+		return spec.NewError(10, "please provide an `id` parameter")
+	}
+	data, err := get(r.Context(), id)
+	if errors.Is(err, library.ErrNotFound) {
+		return spec.NewError(70, "%s: not found", id)
+	}
+	if err != nil {
+		return spec.NewError(0, "%s: %v", id, err)
+	}
+	writeLibraryJSON(w, r, data)
+	return nil
+}
+
+func writeLibraryJSON(w http.ResponseWriter, r *http.Request, data []byte) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	if err := writeBody(w, r, data); err != nil {
-		log.Printf("error writing library changes: %v", err)
+		log.Printf("error writing library: %v", err)
 	}
-	return nil
 }

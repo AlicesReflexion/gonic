@@ -276,7 +276,7 @@ func TestRefresh(t *testing.T) {
 	f.run()
 	ids := f.rows(`SELECT mbid, id FROM works ORDER BY id`)
 	require.Len(t, ids, 3)
-	f.exec(`UPDATE composers SET updated=1`)
+	f.exec(`DELETE FROM library_dirty`)
 
 	// the shim still has the old one
 	f.makeDue()
@@ -287,7 +287,7 @@ func TestRefresh(t *testing.T) {
 	f.makeDue()
 	f.run()
 	require.Equal(t, ids, f.rows(`SELECT mbid, id FROM works ORDER BY id`))
-	require.Equal(t, []string{"1"}, f.rows(`SELECT updated FROM composers`))
+	require.Empty(t, f.rows(`SELECT * FROM library_dirty WHERE kind<>?`, db.LibraryComposer)) // so clients don't get them again
 
 	// one is new, one changed its name, and the piece of the song was merged with that
 	works[2].Name = "another name"
@@ -298,7 +298,6 @@ func TestRefresh(t *testing.T) {
 	f.run()
 	require.Equal(t, []string{"one-1|one-1", "two|another name", "three|three"}, f.rows(`SELECT mbid, name FROM works ORDER BY id`))
 	require.Equal(t, []string{`Invention, op. 1|Bach|another name|one-1||[1]|[]`}, f.songs())
-	require.NotEqual(t, []string{"1"}, f.rows(`SELECT updated FROM composers`))
 
 	// and the movement was merged with another one
 	c.Works, c.Updated = []lastfm.Composition{works[2], composition(movement, "two-2", "two", 2)}, c.Updated+1
