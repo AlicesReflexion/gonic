@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -120,6 +119,12 @@ type (
 		Work    Named  `xml:"work"` // what it is about, which can be something that the work is a part of
 	}
 
+	// Incipits is the answer to work.getIncipits
+	Incipits struct {
+		Updated  int64     `xml:"updated,attr"` // unix time. the same for all works
+		Incipits []Incipit `xml:"incipit"`
+	}
+
 	// Incipit has the opening bars of a work. Status is "ok", "none" if there aren't any, or "unknown" if nobody
 	// looked for them
 	Incipit struct {
@@ -181,20 +186,13 @@ func (c *Client) WorkGetDescription(ctx context.Context, mbid string) (WorkDescr
 	return resp.Description, err
 }
 
-// maxIncipits is how many works can be asked about at once
-const maxIncipits = 100
+// MaxIncipits is how many works WorkGetIncipits takes
+const MaxIncipits = 100
 
 // WorkGetIncipits returns the opening bars of each of these works
-func (c *Client) WorkGetIncipits(ctx context.Context, mbids []string) ([]Incipit, error) {
-	var ret []Incipit
-	for some := range slices.Chunk(mbids, maxIncipits) {
-		resp, err := c.askShimNow(ctx, "work.getIncipits", url.Values{"mbid": {strings.Join(some, ",")}})
-		if err != nil {
-			return nil, err
-		}
-		ret = append(ret, resp.Incipits...)
-	}
-	return ret, nil
+func (c *Client) WorkGetIncipits(ctx context.Context, mbids []string) (Incipits, error) {
+	resp, err := c.askShim(ctx, "work.getIncipits", url.Values{"mbid": {strings.Join(mbids, ",")}})
+	return resp.Incipits, err
 }
 
 // AlbumGetPerformers returns who plays on each recording of a release

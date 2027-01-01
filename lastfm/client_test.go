@@ -873,4 +873,15 @@ func TestClassical(t *testing.T) {
 		Named: lastfm.Named{MBID: "b", Name: "Requiem"}, Begin: "1975-09-27", End: "1975-09-28", Place: "Berlin",
 		Performers: []lastfm.Performer{{Named: lastfm.Named{MBID: "c", Name: "José van Dam"}, SortName: "van Dam, José", Role: "voice", Plays: []string{"bass"}, Solo: true}},
 	}}, performers.Recordings)
+
+	body = `<incipits updated="1798818113"><incipit><mbid>a</mbid><status>ok</status><format>pae</format><notation>@clef:C-1
+@data:4C</notation><voice>vl 1</voice><of>c</of><source>RISM</source><url>https://example.com</url><license>CC BY 3.0</license></incipit>
+		<incipit><mbid>b</mbid><status>none</status></incipit></incipits>`
+	incipits, err := client.WorkGetIncipits(t.Context(), []string{"a", "b"})
+	require.NoError(t, err)
+	require.Equal(t, url.Values{"method": {"work.getIncipits"}, "api_key": {"key"}, "mbid": {"a,b"}}, query)
+	require.Equal(t, lastfm.Incipits{Updated: 1798818113, Incipits: []lastfm.Incipit{
+		{MBID: "a", Status: "ok", Format: "pae", Notation: "@clef:C-1\n@data:4C", Voice: "vl 1", Of: "c", Source: "RISM", URL: "https://example.com", License: "CC BY 3.0"},
+		{MBID: "b", Status: "none"},
+	}}, incipits)
 }

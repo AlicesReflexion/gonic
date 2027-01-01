@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"time"
 
 	"go.senan.xyz/gonic/lastfm"
@@ -65,7 +66,7 @@ func (f *Finder) ask(ctx context.Context, q dueQuestion) error {
 		}
 	}
 	f.failures = 0
-	if q.kind != askRelease { // nothing else depends on who plays
+	if q.kind != askRelease && q.kind != askIncipits { // nothing else depends on these
 		f.outdated.Store(true)
 	}
 	return f.storeLookup(ctx, q, a.status, a.answer, a.retry)
@@ -118,6 +119,9 @@ func (f *Finder) askShim(ctx context.Context, q dueQuestion) (answer, error) {
 
 	case askCatalogue:
 		return f.askCatalogue(reqCtx, ctx, q)
+
+	case askIncipits:
+		return f.askIncipits(reqCtx, ctx, q)
 
 	case askWork:
 		info, err := f.asker.WorkGetInfo(reqCtx, q.mbid)
@@ -212,6 +216,30 @@ func (f *Finder) askCatalogue(reqCtx, ctx context.Context, q dueQuestion) (answe
 		}
 		return f.storeCatalogue(ctx, id, first.Composer, works)
 	}
+	return a, nil
+}
+
+// askIncipits gets the opening bars of all works that are stored of a composer
+func (f *Finder) askIncipits(reqCtx, ctx context.Context, q dueQuestion) (answer, error) {
+	a := answer{status: statusOK, answer: q.answer, retry: incipitsAge}
+	ids, mbids, err := f.worksOf(ctx, q.mbid)
+	if err != nil {
+		return a, err
+	}
+	var incipits []lastfm.Incipit
+	for some := range slices.Chunk(mbids, lastfm.MaxIncipits) {
+		next, err := f.asker.WorkGetIncipits(reqCtx, some)
+		if err != nil {
+			return answer{}, err
+		}
+		if incipits == nil {
+			if a.answer = fmt.Sprint(next.Updated); a.answer == q.answer {
+				return a, nil
+			}
+		}
+		incipits = append(incipits, next.Incipits...)
+	}
+	a.store = func() error { return f.storeIncipits(ctx, ids, incipits) }
 	return a, nil
 }
 

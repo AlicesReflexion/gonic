@@ -13,7 +13,6 @@ import (
 	"strconv"
 
 	"go.senan.xyz/gonic/db"
-	"go.senan.xyz/gonic/lastfm"
 	"go.senan.xyz/gonic/library"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/params"
 	"go.senan.xyz/gonic/server/ctrlsubsonic/spec"
@@ -101,40 +100,9 @@ func (c *Controller) ServeGetPieceDescription(w http.ResponseWriter, r *http.Req
 	})
 }
 
-type incipit struct {
-	ID       string `json:"id"`
-	Status   string `json:"status"`
-	Format   string `json:"format,omitempty"`
-	Notation string `json:"notation,omitempty"`
-	Voice    string `json:"voice,omitempty"`
-	IsOther  bool   `json:"isOther,omitempty"`
-	Source   string `json:"source,omitempty"`
-	URL      string `json:"url,omitempty"`
-	License  string `json:"license,omitempty"`
-}
-
 // ServeGetPieceIncipits sends the opening bars of a piece and its movements
 func (c *Controller) ServeGetPieceIncipits(w http.ResponseWriter, r *http.Request) *spec.Response {
-	return servePiece(w, r, func(ctx context.Context, id string) ([]byte, error) {
-		ids, mbids, err := c.library.PieceWorks(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		incipits, err := c.lastFMClient.WorkGetIncipits(ctx, mbids)
-		if err != nil {
-			return nil, err
-		}
-		byMBID := map[string]lastfm.Incipit{}
-		for _, i := range incipits {
-			byMBID[i.MBID] = i
-		}
-		ret := make([]incipit, len(ids))
-		for i, id := range ids {
-			in := byMBID[mbids[i]]
-			ret[i] = incipit{id, cmp.Or(in.Status, "unknown"), in.Format, in.Notation, in.Voice, in.Of != "", in.Source, in.URL, in.License}
-		}
-		return json.Marshal(map[string]any{"incipits": ret})
-	})
+	return servePiece(w, r, c.library.Incipits)
 }
 
 func servePiece(w http.ResponseWriter, r *http.Request, get func(ctx context.Context, id string) ([]byte, error)) *spec.Response {

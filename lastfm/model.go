@@ -22,7 +22,7 @@ type (
 		Works       Compositions    `xml:"works"`
 		Description WorkDescription `xml:"description"`
 		Performers  Performers      `xml:"performers"`
-		Incipits    []Incipit       `xml:"incipits>incipit"`
+		Incipits    Incipits        `xml:"incipits"`
 	}
 
 	Scrobbles struct {

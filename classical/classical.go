@@ -9,6 +9,7 @@
 //  3. works that aren't in the catalogue of their composer, like arrangements, or whose composer isn't in the
 //     tags. their composers go back to 1
 //  4. who plays on albums with classical pieces
+//  5. the opening bars of all these works
 //
 // Like the relations, this goes on by itself in the background. What to ask about is worked out from the
 // library and stored in the database, newest albums first, and so is when to ask again.
@@ -41,7 +42,8 @@ const (
 	// new one
 	catalogueAge  = 31 * 24 * time.Hour
 	staleRetry    = 24 * time.Hour
-	incompleteAge = 7 * time.Hour // without Wikidata, which the shim asks again after 6 hours
+	incompleteAge = 7 * time.Hour  // without Wikidata, which the shim asks again after 6 hours
+	incipitsAge   = 24 * time.Hour // only asks whether there are new ones
 	otherAge      = 90 * 24 * time.Hour
 
 	// how many catalogues the shim is asked to load at once. it takes them one after the other, and one for a
@@ -61,6 +63,7 @@ type Asker interface {
 	ComposerGetWorks(ctx context.Context, mbid string, page int) (lastfm.Compositions, error)
 	WorkGetInfo(ctx context.Context, mbid string) (lastfm.Compositions, error)
 	AlbumGetPerformers(ctx context.Context, mbid string) (lastfm.Performers, error)
+	WorkGetIncipits(ctx context.Context, mbids []string) (lastfm.Incipits, error)
 }
 
 // Relations is a relations.Finder, which this needs the works of songs from

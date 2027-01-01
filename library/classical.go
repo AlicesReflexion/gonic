@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -154,7 +155,7 @@ func (l *Library) Movements(ctx context.Context, pieceID string) ([]byte, error)
 	}
 	defer tx.Rollback() //nolint:errcheck
 
-	keys, _, err := pieceWorks(ctx, tx, key)
+	keys, err := pieceWorks(ctx, tx, key)
 	if err != nil {
 		return nil, err
 	}
@@ -176,41 +177,79 @@ func (l *Library) Movements(ctx context.Context, pieceID string) ([]byte, error)
 	return data.Bytes(), nil
 }
 
-// PieceWorks returns a piece and its movements in their order, and how MusicBrainz calls each of them
-func (l *Library) PieceWorks(ctx context.Context, pieceID string) (ids, mbids []string, err error) {
+// Incipit has the opening bars of a piece or movement. Status is "ok", "none" if there aren't any, or "unknown" if
+// nobody looked for them yet
+type Incipit struct {
+	ID       string `json:"id"`
+	Status   string `json:"status"`
+	Format   string `json:"format,omitempty"` // "pae" or "mei"
+	Notation string `json:"notation,omitempty"`
+	Voice    string `json:"voice,omitempty"`   // empty if it is the whole score
+	IsOther  bool   `json:"isOther,omitempty"` // those of another version
+	Source   string `json:"source,omitempty"`
+	URL      string `json:"url,omitempty"`
+	License  string `json:"license,omitempty"`
+}
+
+// Incipits returns the opening bars of a piece and its movements as JSON, in their order
+func (l *Library) Incipits(ctx context.Context, pieceID string) ([]byte, error) {
 	key, err := parseWorkID(pieceID)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	keys, mbids, err := pieceWorks(ctx, l.db, key)
-	for _, k := range keys {
-		ids = append(ids, "wo-"+strconv.Itoa(k))
+	keys, err := pieceWorks(ctx, l.db, key)
+	if err != nil {
+		return nil, err
 	}
-	return ids, mbids, err
+	list, err := json.Marshal(keys)
+	if err != nil {
+		return nil, fmt.Errorf("encode keys: %w", err)
+	}
+	res, err := l.db.QueryContext(ctx, `SELECT 'wo-'||work.value, coalesce(status, 'unknown'), coalesce(format, ''), coalesce(notation, ''),
+			coalesce(voice, ''), coalesce(is_other, false), coalesce(source, ''), coalesce(url, ''), coalesce(license, '')
+		FROM json_each(?) work LEFT JOIN incipits ON work_id=work.value ORDER BY work.key`, string(list))
+	if err != nil {
+		return nil, fmt.Errorf("get incipits: %w", err)
+	}
+	defer res.Close()
+	var ret struct {
+		Incipits []Incipit `json:"incipits"`
+	}
+	for res.Next() {
+		var i Incipit
+		if err := res.Scan(&i.ID, &i.Status, &i.Format, &i.Notation, &i.Voice, &i.IsOther, &i.Source, &i.URL, &i.License); err != nil {
+			return nil, fmt.Errorf("scan incipit: %w", err)
+		}
+		ret.Incipits = append(ret.Incipits, i)
+	}
+	if err := res.Err(); err != nil {
+		return nil, err
+	}
+	return json.Marshal(ret)
 }
 
 // pieceWorks leaves out other versions, which can have the same piece_id
-func pieceWorks(ctx context.Context, q querier, pieceKey int) (keys []int, mbids []string, err error) {
+func pieceWorks(ctx context.Context, q querier, pieceKey int) ([]int, error) {
 	res, err := q.QueryContext(ctx, `WITH RECURSIVE w (id, mbid, place) AS (
 			SELECT id, mbid, place FROM works WHERE id=?1 UNION
 			SELECT works.id, works.mbid, works.place FROM w JOIN works ON works.piece_id=?1 AND works.parent=w.mbid WHERE works.kind='movement'
-		) SELECT id, mbid FROM w ORDER BY `+byPlace, pieceKey)
+		) SELECT id FROM w ORDER BY `+byPlace, pieceKey)
 	if err != nil {
-		return nil, nil, fmt.Errorf("find movements: %w", err)
+		return nil, fmt.Errorf("find movements: %w", err)
 	}
 	defer res.Close()
+	var keys []int
 	for res.Next() {
 		var key int
-		var mbid string
-		if err := res.Scan(&key, &mbid); err != nil {
-			return nil, nil, fmt.Errorf("scan movement: %w", err)
+		if err := res.Scan(&key); err != nil {
+			return nil, fmt.Errorf("scan movement: %w", err)
 		}
-		keys, mbids = append(keys, key), append(mbids, mbid)
+		keys = append(keys, key)
 	}
 	if len(keys) == 0 && res.Err() == nil {
-		return nil, nil, ErrNotFound
+		return nil, ErrNotFound
 	}
-	return keys, mbids, res.Err()
+	return keys, res.Err()
 }
 
 // WorkMBID returns how MusicBrainz calls a piece or movement

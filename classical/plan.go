@@ -19,6 +19,7 @@ import (
 const (
 	askComposer  = "composer"
 	askCatalogue = "catalogue"
+	askIncipits  = "incipits"
 	askWork      = "work"
 	askRelease   = "release"
 )
@@ -246,6 +247,9 @@ func (p *planner) findQuestions() {
 				mbid = p.lookups[q].answer
 			}
 			p.ask(askCatalogue, mbid, album)
+			if p.isLoaded(mbid) {
+				p.ask(askIncipits, mbid, album)
+			}
 		}
 	}
 }

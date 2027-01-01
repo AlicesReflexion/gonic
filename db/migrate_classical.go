@@ -10,7 +10,7 @@ import (
 // migrateClassical adds what package classical finds out about compositions.
 //
 //   - classical_lookups: what the shim is asked about. kind is "composer", "catalogue" (all works of a
-//     composer), "work" or "release" (who plays on it). album is the newest one in the library that it is
+//     composer), "incipits" (the opening bars of these), "work" or "release" (who plays on it). album is the newest one in the library that it is
 //     for, as new music goes first. retry is when to ask again in unix milliseconds. answer is the MBID
 //     that MusicBrainz has for a composer now, or that of the composer of a work
 //   - composers: verdict is what the shim says about whether they wrote classical music: yes, no or unsure.
@@ -89,6 +89,16 @@ func migrateClassical(tx *gorm.DB, _ MigrationContext) error {
 		}
 	}
 	return nil
+}
+
+// migrateIncipits adds the opening bars of works. status is "ok", or "none" if there aren't any. works without a
+// row are those that nobody looked at yet. is_other is for the opening bars of another version of the work
+func migrateIncipits(tx *gorm.DB, _ MigrationContext) error {
+	return tx.Exec(`CREATE TABLE incipits (
+		work_id INTEGER PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE,
+		status TEXT NOT NULL, format TEXT NOT NULL, notation TEXT NOT NULL, voice TEXT NOT NULL, is_other BOOLEAN NOT NULL,
+		source TEXT NOT NULL, url TEXT NOT NULL, license TEXT NOT NULL
+	)`).Error
 }
 
 // classicalTriggers note changes for package library, see migrateLibraryChanges

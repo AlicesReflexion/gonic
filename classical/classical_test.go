@@ -30,12 +30,14 @@ type fixture struct {
 	answers  int64
 	scanning bool
 
-	composers  map[string]lastfm.ComposerInfo
-	catalogues map[string]lastfm.Compositions
-	works      map[string]lastfm.Compositions
-	performers map[string]lastfm.Performers
-	err        error
-	asked      []string
+	composers     map[string]lastfm.ComposerInfo
+	catalogues    map[string]lastfm.Compositions
+	works         map[string]lastfm.Compositions
+	performers    map[string]lastfm.Performers
+	incipits      lastfm.Incipits
+	err           error
+	asked         []string // without the next ones
+	askedIncipits []string
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -99,10 +101,25 @@ func (f *fixture) AlbumGetPerformers(_ context.Context, mbid string) (lastfm.Per
 	return a, f.err
 }
 
+func (f *fixture) WorkGetIncipits(_ context.Context, mbids []string) (lastfm.Incipits, error) {
+	f.askedIncipits = append(f.askedIncipits, strings.Join(mbids, ","))
+	ret := lastfm.Incipits{Updated: f.incipits.Updated}
+	for _, mbid := range mbids {
+		i := lastfm.Incipit{MBID: mbid, Status: statusUnknown}
+		for _, known := range f.incipits.Incipits {
+			if known.MBID == mbid {
+				i = known
+			}
+		}
+		ret.Incipits = append(ret.Incipits, i)
+	}
+	return ret, f.err
+}
+
 // run asks until nothing is due, and returns what it asked
 func (f *fixture) run() []string {
 	f.t.Helper()
-	f.asked = nil
+	f.asked, f.askedIncipits = nil, nil
 	for range 200 {
 		pause, err := f.step(f.t.Context())
 		require.NoError(f.t, err)
@@ -498,7 +515,7 @@ func TestRemove(t *testing.T) {
 	require.Equal(t, []string{"Bach"}, f.rows(`SELECT name FROM composers`))
 	require.Equal(t, []string{"one"}, f.rows(`SELECT mbid FROM works`))
 	require.Empty(t, f.rows(`SELECT * FROM recordings`))
-	require.Equal(t, []string{"catalogue|bach", "composer|bach", "release|album-first"}, f.rows(`SELECT kind, mbid FROM classical_lookups`))
+	require.Equal(t, []string{"catalogue|bach", "composer|bach", "incipits|bach", "release|album-first"}, f.rows(`SELECT kind, mbid FROM classical_lookups`))
 }
 
 func TestPerformers(t *testing.T) {
@@ -525,6 +542,63 @@ func TestPerformers(t *testing.T) {
 	f.makeDue()
 	f.run()
 	require.Empty(t, f.rows(`SELECT * FROM recording_performers`))
+}
+
+func TestIncipits(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	works := []lastfm.Composition{composition(piece, "one", "", 0), composition(piece, "two", "", 0), composition(piece, "three", "", 0)}
+	f.addComposer("bach", "Bach", yes, works...)
+	f.addSong(f.addAlbum("album", "Classical"), "a", "one", "Bach=bach")
+	stored := func() []string {
+		return f.rows(`SELECT mbid, incipits.status, format, notation, voice, +is_other, source, url, license FROM incipits JOIN works ON works.id=work_id ORDER BY work_id`)
+	}
+	one := lastfm.Incipit{MBID: "one", Status: statusOK, Format: "pae", Notation: "@data:4C", Voice: "vl 1", Of: "other", Source: "RISM", URL: "url", License: "CC BY"}
+	f.incipits = lastfm.Incipits{Updated: 1, Incipits: []lastfm.Incipit{one, {MBID: "two", Status: "none"}}}
+	f.run()
+	require.Equal(t, []string{"one,two,three"}, f.askedIncipits)
+	want := []string{"one|ok|pae|@data:4C|vl 1|1|RISM|url|CC BY", "two|none||||0|||"}
+	require.Equal(t, want, stored())
+	f.run()
+	require.Empty(t, f.askedIncipits)
+
+	// without the file of the shim, what there is stays
+	known := f.incipits
+	f.incipits = lastfm.Incipits{}
+	f.makeDue()
+	f.run()
+	require.Len(t, f.askedIncipits, 1)
+	require.Equal(t, want, stored())
+	f.incipits = known
+	f.incipits.Updated = 2
+	f.incipits.Incipits[1] = lastfm.Incipit{MBID: "two", Status: statusOK, Format: "mei", Notation: "<mei/>", Source: "DCML"}
+	f.makeDue()
+	f.run()
+	want[1] = "two|ok|mei|<mei/>||0|DCML||"
+	require.Equal(t, want, stored())
+
+	// new works are asked about right away, though the openings are the same
+	c := f.catalogues["bach"]
+	c.Works, c.Updated = append(works[1:], composition(piece, "four", "", 0)), c.Updated+1
+	f.catalogues["bach"] = c
+	f.incipits.Incipits = append(f.incipits.Incipits, lastfm.Incipit{MBID: "four", Status: "none"})
+	f.exec(`UPDATE classical_lookups SET retry=0 WHERE kind=?`, askCatalogue)
+	f.run()
+	require.Equal(t, []string{"two,three,four"}, f.askedIncipits)
+	require.Equal(t, []string{want[1], "four|none||||0|||"}, stored())
+
+	// a composer with many works
+	c.Works, c.Updated = nil, c.Updated+1
+	for i := range 2*lastfm.MaxIncipits + 1 {
+		c.Works = append(c.Works, composition(piece, fmt.Sprint(i), "", 0))
+	}
+	f.catalogues["bach"] = c
+	f.makeDue()
+	f.run()
+	require.Len(t, f.askedIncipits, 3)
+	f.makeDue()
+	f.run()
+	require.Len(t, f.askedIncipits, 1) // that's enough to see that nothing changed
 }
 
 func TestWaiting(t *testing.T) {

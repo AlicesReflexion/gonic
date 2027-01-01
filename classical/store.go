@@ -224,7 +224,15 @@ func (f *Finder) changeWorks(ctx context.Context, composerID int, do func(*sql.T
 		if err := do(tx); err != nil {
 			return err
 		}
-		return placeWorks(ctx, tx, composerID)
+		if err := placeWorks(ctx, tx, composerID); err != nil {
+			return err
+		}
+		// there can be new ones, which nobody asked about the opening bars of
+		if _, err := tx.ExecContext(ctx, `UPDATE classical_lookups SET answer='', retry=0
+			WHERE kind=? AND mbid=(SELECT mbid FROM composers WHERE id=?)`, askIncipits, composerID); err != nil {
+			return fmt.Errorf("repeat lookup of incipits: %w", err)
+		}
+		return nil
 	})
 }
 
@@ -289,6 +297,51 @@ func placeWorks(ctx context.Context, tx *sql.Tx, composerID int) error {
 		}
 	}
 	return nil
+}
+
+// worksOf returns all works that are stored of a composer, with the ID that each MBID has here
+func (f *Finder) worksOf(ctx context.Context, composer string) (ids map[string]int, mbids []string, err error) {
+	res, err := f.db.QueryContext(ctx, `SELECT id, mbid FROM works WHERE composer_id=(SELECT id FROM composers WHERE mbid=?) ORDER BY id`, composer)
+	if err != nil {
+		return nil, nil, fmt.Errorf("get works: %w", err)
+	}
+	defer res.Close()
+	ids = map[string]int{}
+	for res.Next() {
+		var id int
+		var mbid string
+		if err := res.Scan(&id, &mbid); err != nil {
+			return nil, nil, fmt.Errorf("scan work: %w", err)
+		}
+		ids[mbid], mbids = id, append(mbids, mbid)
+	}
+	return ids, mbids, res.Err()
+}
+
+// storeIncipits keeps what there is for works that the shim doesn't know now
+func (f *Finder) storeIncipits(ctx context.Context, ids map[string]int, incipits []lastfm.Incipit) error {
+	return f.inTx(ctx, func(tx *sql.Tx) error {
+		prepared, err := tx.PrepareContext(ctx, `INSERT INTO incipits (work_id, status, format, notation, voice, is_other, source, url, license)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (work_id) DO UPDATE SET
+			(status, format, notation, voice, is_other, source, url, license)=
+				(excluded.status, excluded.format, excluded.notation, excluded.voice, excluded.is_other, excluded.source, excluded.url, excluded.license)
+			WHERE (status, format, notation, voice, is_other, source, url, license) IS NOT
+				(excluded.status, excluded.format, excluded.notation, excluded.voice, excluded.is_other, excluded.source, excluded.url, excluded.license)`)
+		if err != nil {
+			return fmt.Errorf("prepare: %w", err)
+		}
+		defer prepared.Close()
+		for _, i := range incipits {
+			id, ok := ids[i.MBID]
+			if !ok || i.Status == statusUnknown {
+				continue
+			}
+			if _, err := prepared.ExecContext(ctx, id, i.Status, i.Format, i.Notation, i.Voice, i.Of != "", i.Source, i.URL, i.License); err != nil {
+				return fmt.Errorf("store incipit: %w", err)
+			}
+		}
+		return nil
+	})
 }
 
 // storePerformers replaces who plays on a release

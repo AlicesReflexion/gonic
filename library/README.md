@@ -270,7 +270,7 @@ These are for one piece at a time, where the library would get too big. Servers 
 ]}
 ```
 
-- `status` is `ok`, `none` if there are no opening bars, or `unknown` if nobody looked for them yet. Only `ok` has the rest.
+- `status` is `ok`, `none` if there are no opening bars, or `unknown` if nobody looked for them yet. Only `ok` has the rest. They come from the database, so this is quick.
 - `format` is `pae` (Plaine & Easie, about 100 characters) or `mei` (some kilobytes).
 - `voice` is only there if it isn't the whole score: "vl 1", "S", "pf".
 - `isOther` is true if they are those of another version of the piece, which can be in another key.
